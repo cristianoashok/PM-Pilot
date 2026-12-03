@@ -23,6 +23,8 @@ Projects Sample picture.
 | Charter import: every value shows where it came from | The charter |
 |---|---|
 | ![Charter review](docs/screenshots/charter-review.png) | ![Charter page](docs/screenshots/charter-page.png) |
+| **Project setup** | **Sign in** |
+| <img width="1496" height="837" alt="06-new-project-setup" src="https://github.com/user-attachments/assets/ca947884-5b16-436f-a201-3afe985fb3bb" /> | <img width="1496" height="1069" alt="10-sign-in" src="https://github.com/user-attachments/assets/71b08e64-853a-414c-9975-350561f2a66d" /> |
 | **Status report draft, fact-checked, waiting for approval** | **Risk log with heat map** |
 | ![Status report](docs/screenshots/status-report.png) | ![Risk log](docs/screenshots/risk-log.png) |
 

@@ -16,15 +16,15 @@ PM Pilot runs two ways from the same code:
 
 ## What it looks like
 
-The pictures use a made-up project (Northgate Library Kiosks).
+The pictures use made-up sample projects.
 
-![Home: next milestone, delivery health, budget and top risks](docs/screenshots/home.png)
+![Home: progress, next milestone, delivery health, budget and top risks](docs/screenshots/home.png)
 
-| Charter import: every value shows where it came from | The charter, in 13 parts |
+| Charter import: every value shows where it came from | The charter |
 |---|---|
 | ![Charter review](docs/screenshots/charter-review.png) | ![Charter page](docs/screenshots/charter-page.png) |
-| **Risk log with heat map** | **RACI chart built from the team list** |
-| ![Risk log](docs/screenshots/risk-log.png) | ![RACI chart](docs/screenshots/raci-chart.png) |
+| **Status report draft, fact-checked, waiting for approval** | **Risk log with heat map** |
+| ![Status report](docs/screenshots/status-report.png) | ![Risk log](docs/screenshots/risk-log.png) |
 
 The desktop app on Windows, Mac and Linux: the window buttons sit in PM Pilot's own top bar.
 

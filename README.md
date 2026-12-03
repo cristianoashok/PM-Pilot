@@ -25,6 +25,8 @@ Projects Sample picture.
 | <img width="1496" height="837" alt="06-new-project-setup" src="https://github.com/user-attachments/assets/ca947884-5b16-436f-a201-3afe985fb3bb" /> | <img width="1496" height="1069" alt="10-sign-in" src="https://github.com/user-attachments/assets/71b08e64-853a-414c-9975-350561f2a66d" /> |
 | Charter import: every value shows where it came from | The charter |
 | ![Charter review](docs/screenshots/charter-review.png) | ![Charter page](docs/screenshots/charter-page.png) |
+| **Portfolio** | **RACI** |
+| <img width="1496" height="1684" alt="02-portfolio" src="https://github.com/user-attachments/assets/7ce3e4bd-9f1c-4473-9a1a-a5ebb850fb68" /> | <img width="1496" height="1342" alt="07-team-raci" src="https://github.com/user-attachments/assets/0d52fb4b-28dc-4d45-8285-998f0b08d851" /> |
 | **Status report draft, fact-checked, waiting for approval** | **Risk log with heat map** |
 | ![Status report](docs/screenshots/status-report.png) | ![Risk log](docs/screenshots/risk-log.png) |
 

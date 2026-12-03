@@ -16,7 +16,7 @@ PM Pilot runs two ways from the same code:
 
 ## What it looks like
 
-The pictures use made-up sample projects.
+Projects Sample picture.
 
 ![Home: progress, next milestone, delivery health, budget and top risks](docs/screenshots/home.png)
 

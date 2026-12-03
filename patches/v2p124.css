@@ -1,0 +1,41 @@
+/* v2p124 */
+/* Ask the project lives in the top bar only; no "Ctrl K" text anywhere */
+html:root body #apSide#apSide #v2Ask#v2Ask{display:none !important}
+html:root body #pbAsk kbd,html:root body #apAsk kbd,html:root body .v2kbd{display:none !important}
+/* the Source check screen is gone */
+html:root body .sccard,html:root body #chsSc{display:none !important}
+/* no AI suggestions in What's missing (Fill with AI stays inside the Fill pop-up) */
+html:root body .gpw .gpsug,html:root body #v2SugAll{display:none !important}
+/* desktop app: the setup window fills the whole window again, and its photo shows behind the window buttons; the header row sits below them */
+html.pmpbar:root body #suWin#suWin.v2su,html.pmpbar:root body #pjZero#pjZero.v2su{top:0 !important;inset:0 !important}
+html.pmpbar:root body #suWin#suWin.v2su > .v2sutop.v2sutop,html.pmpbar:root body #pjZero#pjZero.v2su > .v2sutop.v2sutop{padding-top:calc(12px + var(--pmp-h)) !important}
+/* budget card with no budget */
+.p124nob{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.p124nob .v2btot{font-size:28px;font-weight:600}
+html.pmpbar:root body #suWin#suWin.v2su > .v2sutop.v2sutop,html.pmpbar:root body #pjZero#pjZero.v2su > .v2sutop.v2sutop{background-color:transparent !important;background:linear-gradient(to bottom,transparent 0,transparent var(--pmp-h),var(--v2-topbar) var(--pmp-h)) !important;border-bottom-color:var(--v2-topline) !important}
+/* tables: the widest text column takes the spare room but never squeezes the others into one letter per line */
+html:root body table td.pbd,html:root body table th.pbd{width:auto !important;min-width:240px}
+html:root body table:is(.rxt,.v3bt,.sxtbl) th{white-space:nowrap !important;word-break:normal !important;overflow-wrap:normal !important}
+html:root body table:is(.rxt,.v3bt,.sxtbl) td{word-break:normal !important;overflow-wrap:break-word}
+html:root body table:is(.rxt,.v3bt,.sxtbl) td.pbn,html:root body table:is(.rxt,.v3bt,.sxtbl) td.pbs{white-space:nowrap !important}
+/* Team list measures: four cards, label / number / note on their own lines */
+html:root body .pzmeasures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px}
+html:root body .pzmeasures .pzmc{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:1px solid var(--v2-line,var(--border));border-radius:12px;background:var(--v2-card,var(--card));cursor:pointer;min-width:0}
+html:root body .pzmeasures .pzmc:hover{border-color:var(--v2-line2,var(--border-strong))}
+html:root body .pzmeasures .pzmc.on{border-color:var(--v2-text,var(--text))}
+html:root body .pzmeasures .pzmc:focus-visible{outline:2px solid var(--v2-text,var(--text));outline-offset:2px}
+html:root body .pzmeasures .pzmk{font-size:12.5px;color:var(--v2-text2,var(--text-2))}
+html:root body .pzmeasures .pzmb{font-size:24px;line-height:1.2;font-weight:600;color:var(--v2-text,var(--text))}
+html:root body .pzmeasures .pzmb.bad{color:#e5484d}
+html:root body .pzmeasures .pzmb.warn{color:#f5a524}
+html:root body .pzmeasures .pzms2{font-size:12px;color:var(--v2-text3,var(--text-3))}
+@media (max-width:760px){html:root body .pzmeasures{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* same-file question */
+dialog.p124dlg{max-width:520px;width:calc(100% - 32px);border:1px solid var(--v2-line2,var(--border));border-radius:14px;background:var(--v2-card,var(--card));color:var(--v2-text,var(--text));padding:22px 22px 18px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+dialog.p124dlg::backdrop{background:rgba(0,0,0,.6)}
+dialog.p124dlg h2{margin:0 0 8px;font-size:18px}
+dialog.p124dlg p{margin:0 0 8px;font-size:14px;line-height:1.5}
+dialog.p124dlg .p124sub{color:var(--v2-text3,var(--text-3));font-size:13px}
+dialog.p124dlg .p124b{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+dialog.p124dlg .p124sp{flex:1}
+html:root body .p124del{margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.5}

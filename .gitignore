@@ -1,0 +1,34 @@
+# secrets and local data (never commit)
+secret.key
+users.json
+db.json
+audit.log
+access.json
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+data/
+# the folder DATA_DIR points to when it is inside the repo
+pmp-data/
+.pmp-data/
+# dependencies and build output
+node_modules/
+dist/
+out/
+build/
+release/
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.blockmap
+*.zip
+# editors and OS
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

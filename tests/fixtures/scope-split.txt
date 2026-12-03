@@ -1,0 +1,30 @@
+Statewide Health Information Exchange Upgrade
+Project Charter
+VERSION: 1.1 REVISION DATE: 6/12/2017
+TABLE (columns: Approver Name | Title | Signature | Date)
+Approver Name: Dana Ruiz | Title: State Health IT Coordinator | Date: 07/01/2017
+
+Section 1. Project Overview
+1.1 Problem Statement
+Providers cannot exchange records across regions, which delays care.
+1.2 Project Objectives
+The objective of this project is to connect all regional exchanges to one statewide hub.
+1.3 Project Scope
+• Describe the project scope. The scope defines project limits and identifies the products and/or services delivered by the project. The scope establishes the boundaries of the project and should describe products and/or services that are outside of the project scope.
+TABLE (columns: Project Includes)
+Project Includes: Hub connection for the four regional exchanges
+Project Includes: Master patient index
+Project Includes: Provider directory
+Project Includes: Training for regional staff
+
+TABLE (columns: Project Excludes)
+Project Excludes: Changes to hospital record systems
+Project Excludes: Payer claims data
+Project Excludes: Public health reporting
+
+Section 2. Project Authority and Milestones
+2.3 Major Project Milestones
+TABLE (columns: Milestone/Deliverable | Planned Completion Date)
+Milestone/Deliverable: Project start | Planned Completion Date: 07/15/2017
+Milestone/Deliverable: Hub live | Planned Completion Date: 03/30/2018
+Milestone/Deliverable: Project close | Planned Completion Date: 06/29/2018

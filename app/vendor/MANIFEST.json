@@ -1,0 +1,613 @@
+{
+ "generated_by": "tools/make_vendor.py",
+ "files": {
+  "mammoth.browser.min.js": {
+   "package": "mammoth",
+   "version": "1.12.3",
+   "path_in_package": "mammoth.browser.min.js",
+   "license": "BSD-2-Clause",
+   "sha256": "f9465c0e4b91c6ab5fe03db285aa3c5bd33a1d20da781b8dffc5676bc9689a95",
+   "integrity": "sha384-xqNXvcKbEqifokHcBnB0H32p+OQchhD/T/xJGWCMAW5fC0c0MBf9atO3weoPCT84"
+  },
+  "exceljs.min.js": {
+   "package": "exceljs",
+   "version": "4.4.0",
+   "path_in_package": "dist/exceljs.min.js",
+   "license": "MIT",
+   "sha256": "7e49da68588e250dbb8bba190d2caa8ab3787cc0284bda1d8b2f805c4df742c9",
+   "integrity": "sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz"
+  },
+  "jspdf.umd.min.js": {
+   "package": "jspdf",
+   "version": "4.2.1",
+   "path_in_package": "dist/jspdf.umd.min.js",
+   "license": "MIT",
+   "sha256": "e6551fcdc32f09d6853b2c5126d18d01d9447e0da618a41a11ebeee0f6c20d54",
+   "integrity": "sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3"
+  },
+  "docx.umd.js": {
+   "package": "docx",
+   "version": "8.5.0",
+   "path_in_package": "build/index.umd.js",
+   "license": "MIT",
+   "sha256": "02d568d203c0180af37609bcf5ff6c0919d220f933a88ca896eba0556a08faad",
+   "integrity": "sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh"
+  },
+  "pdf-lib.min.js": {
+   "package": "pdf-lib",
+   "version": "1.17.1",
+   "path_in_package": "dist/pdf-lib.min.js",
+   "license": "MIT",
+   "sha256": "0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f",
+   "integrity": "sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI"
+  },
+  "fontkit.umd.min.js": {
+   "package": "@pdf-lib/fontkit",
+   "version": "1.1.1",
+   "path_in_package": "dist/fontkit.umd.min.js",
+   "license": "MIT",
+   "sha256": "d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6",
+   "integrity": "sha384-2p6U+1mmqF10USehFeRiyG2ESG9FwIqN+jxULn5w9jjQIihSn9Pt13dVCn/Hawjn"
+  },
+  "jsonrepair.min.js": {
+   "package": "jsonrepair",
+   "version": "3.15.0",
+   "path_in_package": "lib/umd/jsonrepair.min.js",
+   "license": "ISC",
+   "sha256": "ab265748396ce8e1f02f0222424129e949e37dd95de6156a38c7e2bf18ea1aee",
+   "integrity": "sha384-ctyn1nJHmrUzPGMF/9OFj4kWb28qMVVUo8mxOFFsucMChxe5/pHDOpj/EKKPzQOG"
+  },
+  "purify.min.js": {
+   "package": "dompurify",
+   "version": "3.5.0",
+   "path_in_package": "dist/purify.min.js",
+   "license": "Apache-2.0 OR MPL-2.0",
+   "sha256": "f69a46022ab1f53e969c8ebbca98172c8995785a9b3be72ea4a12d25b1a1bf67",
+   "integrity": "sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc"
+  },
+  "pdf.min.mjs": {
+   "package": "pdfjs-dist",
+   "version": "4.10.38",
+   "path_in_package": "build/pdf.min.mjs",
+   "license": "Apache-2.0",
+   "sha256": "27fc2a057a00f92a4334ad06e17dbd7259912954e9fb7f76400bcca5fd190a9c",
+   "integrity": "sha384-+0ti2moQlmLN7WZHE2RHIf5lV8hHxhxEalN0il3YZceG26fUPyOkR0hp9daxk1i7"
+  },
+  "pdf.worker.min.mjs": {
+   "package": "pdfjs-dist",
+   "version": "4.10.38",
+   "path_in_package": "build/pdf.worker.min.mjs",
+   "license": "Apache-2.0",
+   "sha256": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
+   "integrity": "sha384-ToeVvShCxKc6CEvhHeMt0Q8A06pSPDbAlngO9nokrDmh914gk/pYd0N7D0a4Lz2o"
+  },
+  "fonts/inter-latin-400-normal.woff2": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-400-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "8909904ab6c872eb994093482a88a28eca2cd95912d7b6fecd72103b0dc07edc",
+   "integrity": "sha384-tqh0FAOjwwo8QcrfmptsbU/OH9394dupGj2d2zJQ7lFJdE5ouzRr13+2JlwV7vrE"
+  },
+  "fonts/inter-latin-ext-400-normal.woff2": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-ext-400-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "6744a7f509ebc6ab220a6cd4ea77e898adf014f03d88dcda5d45d8a9feefb4e9",
+   "integrity": "sha384-AtxCA3c2rTL2rqfJRpv64wlAehxLJPq0hBpREhnlNU3cJYA1ps2+y2wQEDJJBptt"
+  },
+  "fonts/inter-latin-500-normal.woff2": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-500-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "f3779f1efccc4bdcdf9c0a02ab95bf6bd092ed09c48c08cedc725889edd1d19f",
+   "integrity": "sha384-Gc+Y0nUDn4VNPctUxm7fGeC3IzQQsdpCE/TGf0SWGmMNnKzTF/W9wSUX2A3SjV3o"
+  },
+  "fonts/inter-latin-ext-500-normal.woff2": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-ext-500-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "2c6fbc42d315528beb06c1096df45487bf4186c4b78b8111d12c9c951f8acca2",
+   "integrity": "sha384-uCeevLtFlB+/1DTAYmP0x/pFDeOg/2W0FhGwgjTPuW6jKEKgRJ/p6jLcG+s6Ryb3"
+  },
+  "fonts/inter-latin-600-normal.woff2": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-600-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a",
+   "integrity": "sha384-PgPe7nbXjfWJ+EXT7W6+yMgP76I2DtUpq/Nz+F/CJWQulrcJf6dhnYpmHoPgh0CQ"
+  },
+  "fonts/inter-latin-ext-600-normal.woff2": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-ext-600-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf",
+   "integrity": "sha384-JxPbtGp5o+MMXh4ApRxH7vLzrleLhJQPlNfcxTLWLz87cEbxprrKLh92VENuJRUw"
+  },
+  "fonts/montserrat-latin-700-normal.woff2": {
+   "package": "@fontsource/montserrat",
+   "version": "5.3.0",
+   "path_in_package": "files/montserrat-latin-700-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "f9d9e65b15372cebcafc3acd1e664a564c5c4b23278de4d5760de9a13c530371",
+   "integrity": "sha384-e2iS4LBhF0GGIXaKq31d50EqvADCL/OfkhE3UpDpHxYZBoWOfYl8xqT1StcIxvtO"
+  },
+  "fonts/montserrat-latin-ext-700-normal.woff2": {
+   "package": "@fontsource/montserrat",
+   "version": "5.3.0",
+   "path_in_package": "files/montserrat-latin-ext-700-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "a59fcc944a712e213a2f3bd994367129217c75f24a9155a5a3c1a0f5fd2cc9a7",
+   "integrity": "sha384-au39PxouwKNBUSvWHe26yVbwYvV5kKwCox2oH7ikyYlQaCIQoQ+/jfJMBpYdJU1F"
+  },
+  "fonts/jetbrains-mono-latin-400-normal.woff2": {
+   "package": "@fontsource/jetbrains-mono",
+   "version": "5.3.0",
+   "path_in_package": "files/jetbrains-mono-latin-400-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
+   "integrity": "sha384-/4dCc3INKaFZBsZMku6bd44i8Gr1uXW1GYvdcNjsbHXHh2nGnk9G4RAhHf8hx3GT"
+  },
+  "fonts/jetbrains-mono-latin-ext-400-normal.woff2": {
+   "package": "@fontsource/jetbrains-mono",
+   "version": "5.3.0",
+   "path_in_package": "files/jetbrains-mono-latin-ext-400-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "505dfba8ecbe77e82765f36d317ed7ef4ac42719dc5f4ae68d1c483fd22d0d14",
+   "integrity": "sha384-E1WjAekX0jixTGufYdFaoed7qOtaE1fF43ZvIs2C2D1IGhT8T2cjgEQ2Dd+1IjdS"
+  },
+  "fonts/jetbrains-mono-latin-500-normal.woff2": {
+   "package": "@fontsource/jetbrains-mono",
+   "version": "5.3.0",
+   "path_in_package": "files/jetbrains-mono-latin-500-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "cb182feeed4d798ff6961d3c79f7026279448fca0676438aaecb21f3fc39553a",
+   "integrity": "sha384-3iyOQaeJXnQxIW20oqgpGwfOVKUBAjMsLqvIIwa7iIJ+b/4hcIy0H8MDF8CKlE2b"
+  },
+  "fonts/jetbrains-mono-latin-ext-500-normal.woff2": {
+   "package": "@fontsource/jetbrains-mono",
+   "version": "5.3.0",
+   "path_in_package": "files/jetbrains-mono-latin-ext-500-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "879df9319f1cbf633bee1dd489e376a9e1e8c458f4abddcfe381cb83b5e6b027",
+   "integrity": "sha384-2eXrjTEbp46k5ZofMwh/Ha5g9R5He1spdzkNjlg+aLo//cSNdlRDy6PORrrNhb/7"
+  },
+  "fonts/public-sans-latin-400-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-400-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "36274b5787b4f03b27e65ae971d6c808a96838ccd60c9dabaee154889b6bba82",
+   "integrity": "sha384-4Z7NMM8TZOzaiJLwQRABaKL9sl9WdsKR3BNYuqpbrvoaxGDGqNqy9eQr2UoKnAGm"
+  },
+  "fonts/public-sans-latin-ext-400-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-ext-400-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "812efcc8f7784063692076be1d14318767646847de8974a89d18074596141a54",
+   "integrity": "sha384-8wbMw2RFS7JoOLdpalEETnApm0D2V1HKR4qoioEaN0bXpDKuu7Wl6gM1efvzo12Y"
+  },
+  "fonts/public-sans-latin-500-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-500-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "55e866a00caa197bc9fafa52c907f4dfe88e51bbb3f585c777931d03eb961e96",
+   "integrity": "sha384-U9XR8BYtfj9Oa9IFAqlU2DaOC3ZHZHeC5qxXpkWuA9eztgjwo8gOjXJVr+RlpYz1"
+  },
+  "fonts/public-sans-latin-ext-500-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-ext-500-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "1787aa45adfb870a086cec11215051e3af11f3e6f3dd8e17b3d7bfc81c3521a7",
+   "integrity": "sha384-bx6PKIOd+3Qobbt0oc76s4vkOlrWZJrcYP71MdDin60ygVmtx2rSUHdk1aoWYrE4"
+  },
+  "fonts/public-sans-latin-600-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-600-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "c7842f97346df1b3b470e9d71acde90f132dd858508ec5ae6606401e5d0938f7",
+   "integrity": "sha384-ZYjGvU4seTcPpxAXDOjFhIRBfQawZD74XA/KNFuSBPZShnCn9UKd1m4B35FwloNy"
+  },
+  "fonts/public-sans-latin-ext-600-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-ext-600-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "962979846a2c91c474023dc6280864e468d512eff2b26844dffdfdb9f4a54a4f",
+   "integrity": "sha384-zp8uanfP+9OVhAJL8PwHRNaG78mYQFWKkaFqof90Fvp3R9eYlzJ/U0YLwG7dOIo8"
+  },
+  "fonts/public-sans-latin-700-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-700-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "dace741613696827f61dbee2d984e8685f14a2846136783f3ad1c8950914bf1d",
+   "integrity": "sha384-7WmC9PfaZORaP6lGlLh+n8UWh2O0z2s/a2LvzCys3YfMV0D3IdU5IYJpXl4NvVdv"
+  },
+  "fonts/public-sans-latin-ext-700-normal.woff2": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-ext-700-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "dd2078a57ba3674bd8cc99488857606e47560a4555511c33d301afbdac580ab3",
+   "integrity": "sha384-Bq+vxTtCmiUvpeEs40UrRPCj03YQSsITKYJbvekB3QRMuSD3BPG4f9VHE7YG4S50"
+  },
+  "fonts/fraunces-latin-opsz-normal.woff2": {
+   "package": "@fontsource-variable/fraunces",
+   "version": "5.3.0",
+   "path_in_package": "files/fraunces-latin-opsz-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "7234ed860a9cc83045413c4faee63c960a8f2d1917adcf728119307d56e0d783",
+   "integrity": "sha384-rd5cxsB6g16LQFKAzR0EuYfuNNZ1iLtzK5wHf1cLGG/fNWZrv1rQetp2EJOPuRd7"
+  },
+  "fonts/fraunces-latin-ext-opsz-normal.woff2": {
+   "package": "@fontsource-variable/fraunces",
+   "version": "5.3.0",
+   "path_in_package": "files/fraunces-latin-ext-opsz-normal.woff2",
+   "license": "OFL-1.1",
+   "sha256": "a2930b27d13a228bd9ab6a49269b5f800237892ad560cb9dd7fab01b1620f88e",
+   "integrity": "sha384-+OAb/3c7g3x8iOXSJLvXQYX2TV0A92wXDACItKIsrNgUpaiilaPROlc0EMByS8qY"
+  },
+  "fonts/pdf/inter-latin-400-normal.woff": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-400-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "e20fa0b4fd2dd26e4d14b3ac3cc922509c3a63fa5e910e90c614544aa042dd45",
+   "integrity": "sha384-e3arOTSNBLDvHrmcDrNvE4ecZDlFVnXoSZOUpv2jsbhSsthsnxdEPljKGbqFMduJ"
+  },
+  "fonts/pdf/inter-latin-500-normal.woff": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-500-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "9b42c108da48b5ed55a3072e815ffee2d271562e6c0dd6998910e8f9c09e0a3d",
+   "integrity": "sha384-Q7mJtH/pPcyHpwWuQSux2izVNNMMZgEN/FplWfwApT3P/QEmZJ8WDs68BQrSPwGM"
+  },
+  "fonts/pdf/inter-latin-600-normal.woff": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-600-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "6a9cb3a509b4eeaf12b7dda6c4aacac3e85d07f4201bf4dd716e332e692b87bd",
+   "integrity": "sha384-uAMvezADG799g87mYpYMf/DZtunjcA2/a/pMOlmSvT2lqpQm1BPx91ZuPehFSjEf"
+  },
+  "fonts/pdf/inter-latin-700-normal.woff": {
+   "package": "@fontsource/inter",
+   "version": "5.3.0",
+   "path_in_package": "files/inter-latin-700-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "7c5ed5655730de337704d3fc94628515cd7e3d8d32368871709bf56ac0397e7a",
+   "integrity": "sha384-BhB53abCTF+CuhEtzX/T52sSuaasKPID0SH+XA5C9FBhsvDQqobqImqpXkDYQQ3w"
+  },
+  "fonts/pdf/source-serif-4-latin-400-normal.woff": {
+   "package": "@fontsource/source-serif-4",
+   "version": "5.3.1",
+   "path_in_package": "files/source-serif-4-latin-400-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "d9e83df242381ae1ecab8238bb865a25b1e9ebe01fe1505a032f12cda6154857",
+   "integrity": "sha384-MaF2IJbvKMZEpIk/WfMyIwKSqGhUD+mF/CvDTRhSpx8hdPP/4+EAks7GlsaxcJgP"
+  },
+  "fonts/pdf/source-serif-4-latin-400-italic.woff": {
+   "package": "@fontsource/source-serif-4",
+   "version": "5.3.1",
+   "path_in_package": "files/source-serif-4-latin-400-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "11c9bca8d02817681b90ffe19e9a08653a95f49a184f568af3bb22709e0aff5c",
+   "integrity": "sha384-XUUAJPyTchCNKw0gKXkepH06cQ1oNtlfxqH1aH30dTRrzeuluFSqLenG81U/SEYv"
+  },
+  "fonts/pdf/source-serif-4-latin-600-normal.woff": {
+   "package": "@fontsource/source-serif-4",
+   "version": "5.3.1",
+   "path_in_package": "files/source-serif-4-latin-600-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "cf44d31e38a498c19087148703da185058bd9ae1ab09e05d6327507479e2eb88",
+   "integrity": "sha384-+ztvu3riwmqaBUKyQAyDQUOWChbYp13VMWTsckAF3MYYObQV/D5WOVauQPrbh+ZV"
+  },
+  "fonts/pdf/source-serif-4-latin-600-italic.woff": {
+   "package": "@fontsource/source-serif-4",
+   "version": "5.3.1",
+   "path_in_package": "files/source-serif-4-latin-600-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "65c393f91624ba6bc906f4dcc0fc0cd8751d3e96214a66d394d96f435255d072",
+   "integrity": "sha384-qjj8njYOVPFbmljd8rFBPgm8LaiFiAuct+oiUUgHpw9lzcrItRP8i8D2UDkXQbBp"
+  },
+  "fonts/pdf/source-serif-4-latin-700-normal.woff": {
+   "package": "@fontsource/source-serif-4",
+   "version": "5.3.1",
+   "path_in_package": "files/source-serif-4-latin-700-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "be3a2f9c6838a6ecd8edbf6fee22b882dd78b3254b11dee1058762ba033716db",
+   "integrity": "sha384-AREKTUqlS0BkPBnnLMI6wzmR9CUva+MAiQcOjAEb6BC6KcRWMQen+ml0b3jrNsOs"
+  },
+  "fonts/pdf/source-serif-4-latin-700-italic.woff": {
+   "package": "@fontsource/source-serif-4",
+   "version": "5.3.1",
+   "path_in_package": "files/source-serif-4-latin-700-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "9c486262a0ca2f7eaee67e9980f5dc8aeebeff2e20d46a485a27e085ab9286d9",
+   "integrity": "sha384-gj4E4Wt7REJxai7hUjPcDYYENwUon3XnV9HQuiLWK4dNUKzWmQRs4Xtqb0aO+A8H"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-400-normal.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-400-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "828907bfd14855c880789878bd2b38ffd284a6c27c8b80f6069900f70dae3901",
+   "integrity": "sha384-iGMDYuOqGKs5VdZ2d+9FSjMB6bt0WGIJGzBumkmRDiY3NlMLUdY0zgI6Erlp+cUO"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-400-italic.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-400-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "d385a38cf5bef6b1bc8edbf95167bdaa9992b231c9e887a991ae11486576c073",
+   "integrity": "sha384-sj5hBFEAuM57mDazgIDDn41M3n5B9SSnFRo3dsqPJF5iec3cjRenRY3UPuUv8ghc"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-500-normal.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-500-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "8d2c7b2eca91869d447851a9c8bd07edf629b26025eacb882291e03b384b4e35",
+   "integrity": "sha384-JzYW8h09zLJQcdHcp/C41yi25+FIc9pYc7M0yS05nJUl1oqEn6hugOja9muqEo2d"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-500-italic.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-500-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "f51b351e8b0a4f199a217a62643689955158bd92a9075e3d3c0fb3e6429e8b9f",
+   "integrity": "sha384-BlYlOOEuTD5+fjmjNQsjK2zXYhz2aL1neMGjSvkxFkqDqs/uJGZRDrxYYTaRDiRH"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-600-normal.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-600-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "7861a349af1e925a80d56547c2c9e0b1e9f6a9002a9a6867351da2f05122ad21",
+   "integrity": "sha384-SXHAbxIOgXpdJNuJ8ETkIUiRD8S+Xt1YFl/XJ/spl1hiXWzEHhBYI2s/u5fZ+/yR"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-600-italic.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-600-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "a1e2e7d4a8bacdcc7f996cdf0b473a8974bfa8535bd1e0ea8ed8e10015a1e0b2",
+   "integrity": "sha384-8Xr1z1d9REG4eLibMbV9oYBQKpjtj+/vDpfhOlEJcn2eOpImpuI14E0g+6rq79OO"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-700-normal.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-700-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "973b42f17d4dbb83000847469e7777abe95c303f547d7503c934227e697a0516",
+   "integrity": "sha384-VzD0YsOE0sRiV0Twri8OKP5wzUBZHeDOy2PJFYyB0ffXzjTUkKsB9b8rGiS8PqfV"
+  },
+  "fonts/pdf/ibm-plex-sans-latin-700-italic.woff": {
+   "package": "@fontsource/ibm-plex-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/ibm-plex-sans-latin-700-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "47677a4fc5179ce4ef58691b50ca534e2d9c7fedb0db627c0404d905c0272aa8",
+   "integrity": "sha384-Mui3y5TB8qajL5M6PY4mE1uUYMn4t1FaPc43ezyMpWkg1xlXTFTybv/ras5DbyGY"
+  },
+  "fonts/pdf/public-sans-latin-300-normal.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-300-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "646d7d232c90230ca483ff38d7158298ee6e79c64664c051bc04ebce35d2714f",
+   "integrity": "sha384-jwWjynwSC5inhtz3NtA0tOv6BquB6BE1MN7reC8wuH+5qtZ11JVDBotW82dT+Jqr"
+  },
+  "fonts/pdf/public-sans-latin-300-italic.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-300-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "84e1260ab7039ea49aa78ef30d1f89ef54895d3a00b0d18f4b40148140a2cb52",
+   "integrity": "sha384-iq2vIGryliafn+8vLWmFMTHoI6989vW8sq+GD/sDEaPhsEMXkD2yIbTgIKPxHqrv"
+  },
+  "fonts/pdf/public-sans-latin-400-normal.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-400-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "edb388a938d470f8b44a273d7b4af7078e731f336afac02fc9376bdf0482193d",
+   "integrity": "sha384-cMlZ4pBgY4s2q4Su0iFbNUj50xxr67P/F1TckzFye+UtgDpWTySazzmj0QKs6bJO"
+  },
+  "fonts/pdf/public-sans-latin-400-italic.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-400-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "fe1f32f306e4b860501d40f817c4fd52e4372ae34262e07efd1117751568ca39",
+   "integrity": "sha384-vjKofaADDRJbZGVK2SxA038IGoo+N42Z/mTcpE4bBG/kIFtPguUOcl+QRG3Ft3LE"
+  },
+  "fonts/pdf/public-sans-latin-500-normal.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-500-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "4e0f621591a48e65bb3692b35d3106cdcd28ec7924157b9e6e9a4f082ac92853",
+   "integrity": "sha384-mYDS8hGRNXdFgc4rJJKwBTeoukIUuntmasCahQUUSoIXXen3Z7RnKTy1NXTYakgf"
+  },
+  "fonts/pdf/public-sans-latin-500-italic.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-500-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "d0d89f7450fd3a86993e1aacb357591c9c750514f6fd424ec2659ca8f1ccbf14",
+   "integrity": "sha384-PALR4tQGYNCF005NRKYp+h/a6L0SJgou226Td3AWFFtEOmghyGS+6a6DkOn8/0Xl"
+  },
+  "fonts/pdf/public-sans-latin-600-normal.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-600-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "78ed7ab77673accbd667176aea231d3194e7309a3de9b544ad97efef6dbb139b",
+   "integrity": "sha384-TQo1XYJ3dZfwnE2O+HT+BpUUXt/sIT6SrItfoYqW2iRA0/mtE3U2OL79eSa/X0Qc"
+  },
+  "fonts/pdf/public-sans-latin-600-italic.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-600-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "de78e9201c7fef8b49a074327a470ba4e41ac9fae411ac585bd50941e5d56453",
+   "integrity": "sha384-Kw8dUJtRW5EGhc1DNA25MnkctanfY4/ffRLi7Qn6D/l74Y7N9+7V4VOtB1HgfnXq"
+  },
+  "fonts/pdf/public-sans-latin-700-normal.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-700-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "cc68ee66e71f2bfe622768a17b09c6c40b93606094b40784634ea17ebbd1dc34",
+   "integrity": "sha384-1N8ni6q09NXHCoq1DYKkJIW/LHKZLPfnbUBKp1df+6YGgfSGfVw6HQ67r8IQmFWk"
+  },
+  "fonts/pdf/public-sans-latin-700-italic.woff": {
+   "package": "@fontsource/public-sans",
+   "version": "5.3.0",
+   "path_in_package": "files/public-sans-latin-700-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "d9623881d2d4d2cf26ba0a34f46bc905233d510b785a92d43ba71c7f4cd6c35a",
+   "integrity": "sha384-AVck1kncF2tRTvVrX2bcPCxDamA3YuG/buk7B/eO/vufDK2kKHkrpJdMKezhkjpm"
+  },
+  "fonts/pdf/source-sans-3-latin-400-normal.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-400-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "8969d8c55bd5d6aebf95b2603612503cd6424a4d3b8e9606a38a831bda1cd5c2",
+   "integrity": "sha384-y1pTnkVmG7b1aLO+amotajGAEoHkrJP7S88FycLggjX95Np8V0wvNYNJYl0/KdLC"
+  },
+  "fonts/pdf/source-sans-3-latin-400-italic.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-400-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "dd217f6b58d7f587b837999cb7c58250810674fb6562bbc7cce87f4e6c71d607",
+   "integrity": "sha384-U287HuEb9oDYQFqMV7pOf8dhqCAa8QcOM8U0157vydq2nxoDpMgI/0YjCDNYRZv3"
+  },
+  "fonts/pdf/source-sans-3-latin-500-normal.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-500-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "6eda935312b6409e6ec9667d2355423cc556c3be679e402a0db66de845777d67",
+   "integrity": "sha384-REsshgOFEnvgHco/hnCcqOIxhABJDVtjTo+vpaGm9ZwRM49I4A9IW14GsaFwDUGa"
+  },
+  "fonts/pdf/source-sans-3-latin-500-italic.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-500-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "09c618ef50d306f54681b5cbce9f8cafb383027155128c5498abe07c6c832b3c",
+   "integrity": "sha384-x5JUOLNxxVjr6FoLqP83JtHihDwgDUTbomwwXRcpcV30H1HzRFdEv+DuYopx6/Sw"
+  },
+  "fonts/pdf/source-sans-3-latin-600-normal.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-600-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "b41e0cd2be7d4261cfc5facc50cf02ea1ecf97dd92ff1169f019c236e3c32ef6",
+   "integrity": "sha384-K5cuKN7Fi8HP4SawcTsa0K87O60486HfOESX8hbYNuxE45vFAhXTCvnwxT5TGVEw"
+  },
+  "fonts/pdf/source-sans-3-latin-600-italic.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-600-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "2e057c005da66f609e76e57a8861a52ce263d95dd7c4af18aa223f6fd5c877bd",
+   "integrity": "sha384-BCZnk0NJ596iTfsDE4eFy/YSR2aUAl7Vx698efBvJjsvs4lL7CpHzR1ytnE6au4+"
+  },
+  "fonts/pdf/source-sans-3-latin-700-normal.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-700-normal.woff",
+   "license": "OFL-1.1",
+   "sha256": "dfdfe9a92eb014666e44bb90f5eb375888295839f2f17ebd1163a097c07b25f7",
+   "integrity": "sha384-JQhpbZhVQQeZDXmNxLzOT4CmnthaoOTxj3U7q4ryuNEDfTi/a3m1LMay5S4jL651"
+  },
+  "fonts/pdf/source-sans-3-latin-700-italic.woff": {
+   "package": "@fontsource/source-sans-3",
+   "version": "5.3.1",
+   "path_in_package": "files/source-sans-3-latin-700-italic.woff",
+   "license": "OFL-1.1",
+   "sha256": "dbb0d17bf94b4daf39b96b35e3463f658f4a0857e52f6141abaf4e20094a7636",
+   "integrity": "sha384-rUs04JQnHKTGfiW9PFLJmIPhLJTjZFFcivvu9f6pMFNrwoTfcB5XfPn5cVw2jHPv"
+  },
+  "ocr/ort.wasm.min.mjs": {
+   "package": "onnxruntime-web",
+   "version": "1.31.1",
+   "path_in_package": "dist/ort.wasm.min.mjs",
+   "license": "MIT",
+   "sha256": "c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234",
+   "integrity": "sha384-Vo83xJ0b4xRW+799QzqOViZ2AdoasAnbfsI9UCyxkEGv/8dtIqcHTZ4EJOlDMcfc"
+  },
+  "ocr/ort-wasm-simd-threaded.mjs": {
+   "package": "onnxruntime-web",
+   "version": "1.31.1",
+   "path_in_package": "dist/ort-wasm-simd-threaded.mjs",
+   "license": "MIT",
+   "sha256": "30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3",
+   "integrity": "sha384-L9olMNCg9w3FaNhr+m7EAeeiUpM5zy2Nlh6APnoogtFXjsL4ZZZRXlYhSVJc1r3j"
+  },
+  "ocr/ort-wasm-simd-threaded.wasm": {
+   "package": "onnxruntime-web",
+   "version": "1.31.1",
+   "path_in_package": "dist/ort-wasm-simd-threaded.wasm",
+   "license": "MIT",
+   "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
+   "integrity": "sha384-bQJgW/bZhNOlc9KU45Zu0dyd0EFfNpkOZjfHyH/90dkZQSBBGkFTsAJaabSyYA4Z"
+  },
+  "ocr/det.onnx": {
+   "package": "@gutenye/ocr-models",
+   "version": "1.4.2",
+   "path_in_package": "assets/ch_PP-OCRv4_det_infer.onnx",
+   "license": "MIT (package); PaddleOCR models Apache-2.0",
+   "sha256": "30a86f5731181461d08021402766601e4302a9b9b9666be8aff402696339cdff",
+   "integrity": "sha384-OhRErVT6e+3CNz1BTZeAeIrChF1wlE9tuElao0v5TeKMLLM1gRs7L9jwrdBucpv3"
+  },
+  "ocr/rec.onnx": {
+   "package": "paddle-ocr-onnx-models",
+   "version": "0.2.0",
+   "path_in_package": "models/en_PP-OCRv4_rec.onnx",
+   "license": "Apache-2.0",
+   "sha256": "870d81b658bb0ba59ae4a2aecf21f879e4921002be29d208cdcdb977af6e0959",
+   "integrity": "sha384-lUpTmBEBmu5rozteF7LEA/YPVtHI7eUjdCZbKMsUmePq9zbX+AyNTCTK3JMCOeXv"
+  },
+  "ocr/cls.onnx": {
+   "package": "@gutenye/ocr-models",
+   "version": "1.4.2",
+   "path_in_package": "assets/ch_ppocr_mobile_v2.0_cls_infer.onnx",
+   "license": "MIT (package); PaddleOCR models Apache-2.0",
+   "sha256": "491843a3c65de46295864c6815e41127eaa812c4dac1e19c6850ec49da9d3640",
+   "integrity": "sha384-n4p7rIJnestFdhuVgsXCzbn2YwikuKOfAZoLWiDxR4xfXd/nI0dCpFy4lpffmZu7"
+  },
+  "ocr/keys.txt": {
+   "package": "PaddleOCR",
+   "version": "v4",
+   "path_in_package": "ppocr/utils/en_dict.txt (via ppu-paddle-ocr-models recognition/multi/en/v4/en_dict.txt)",
+   "license": "Apache-2.0",
+   "sha256": "5662df9d2d03f0e8ca0d3b0649d6acbab904b6a14b3d3521463c71c37c668ce3",
+   "integrity": "sha384-0lTMDuOg/WeUb/TuKGR87A3KEdOF5zEOe22PI4dy6F94/EEGe1yQNCMOkVjQx2LY"
+  },
+  "heic2any.min.js": {
+   "package": "heic2any",
+   "version": "0.0.4",
+   "path_in_package": "dist/heic2any.min.js",
+   "license": "MIT",
+   "sha256": "0963cfa50e9e1e7e6af929a40a81e3e898a673f1270eafa6917dd137e4968164",
+   "integrity": "sha384-OTofQ0MEeiSgh62havBcemCIK0gqj809wX6UA0uPISNMRnR6NZyCdGzX3SbLrgwL"
+  }
+ }
+}

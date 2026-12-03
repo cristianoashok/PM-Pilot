@@ -1,0 +1,58 @@
+{
+  "name": "pm-pilot",
+  "version": "2.0.0",
+  "description": "PM Pilot - a project manager's workspace. Runs as a web app (Node server) or a Windows/Mac/Linux desktop app (Electron).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cristianoashok/pm-pilot.git"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/*.test.js",
+    "app:copy": "node scripts/copy-app.js",
+    "desktop": "electron .",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux AppImage"
+  },
+  "dependencies": {
+    "jose": "5.10.0"
+  },
+  "bugs": {
+    "url": "https://github.com/cristianoashok/pm-pilot/security/advisories/new"
+  },
+  "homepage": "https://github.com/cristianoashok/pm-pilot#readme",
+  "main": "electron/main.js",
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "org.pmpilot.app",
+    "productName": "PM Pilot",
+    "files": [
+      "electron/**",
+      "server/**",
+      "shim/**",
+      "app/**",
+      "package.json",
+      "node_modules/**"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

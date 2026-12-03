@@ -7,7 +7,7 @@
 
 # PM Pilot
 
-A project manager's workspace: setup, scope and RTM, WBS and schedule, status reports, risks, decisions, team and close-out. It reads Jira, and nothing is written to Jira or Confluence until the PM approves it.
+A project manager's workspace: setup, scope & RTM, WBS and schedule, status reports, risks, decisions, team and close-out. It reads Jira, and nothing is written to Jira or Confluence until the PM approves it.
 
 PM Pilot runs two ways from the same code:
 

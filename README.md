@@ -26,9 +26,6 @@ The pictures use made-up sample projects.
 | **Status report draft, fact-checked, waiting for approval** | **Risk log with heat map** |
 | ![Status report](docs/screenshots/status-report.png) | ![Risk log](docs/screenshots/risk-log.png) |
 
-The desktop app on Windows, Mac and Linux: the window buttons sit in PM Pilot's own top bar.
-
-![Desktop app](docs/screenshots/desktop-app.png)
 
 ## Who can use it
 

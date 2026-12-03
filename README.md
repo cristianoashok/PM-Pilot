@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/icons/pm-pilot-logo-dark-bg.svg">
+    <img src="app/icons/pm-pilot-logo-light-bg.svg" alt="PM Pilot" width="320">
+  </picture>
+</p>
+
 # PM Pilot
 
 A project manager's workspace: setup, scope and RTM, WBS and schedule, status reports, risks, decisions, team and close-out. It reads Jira, and nothing is written to Jira or Confluence until the PM approves it.
@@ -6,6 +13,22 @@ PM Pilot runs two ways from the same code:
 
 - **Desktop app** (Windows, Mac, Linux): everything runs on your computer.
 - **Web app**: one small Node server your team signs in to.
+
+## What it looks like
+
+The pictures use a made-up project (Northgate Library Kiosks).
+
+![Home: next milestone, delivery health, budget and top risks](docs/screenshots/home.png)
+
+| Charter import: every value shows where it came from | The charter, in 13 parts |
+|---|---|
+| ![Charter review](docs/screenshots/charter-review.png) | ![Charter page](docs/screenshots/charter-page.png) |
+| **Risk log with heat map** | **RACI chart built from the team list** |
+| ![Risk log](docs/screenshots/risk-log.png) | ![RACI chart](docs/screenshots/raci-chart.png) |
+
+The desktop app on Windows, Mac and Linux: the window buttons sit in PM Pilot's own top bar.
+
+![Desktop app](docs/screenshots/desktop-app.png)
 
 ## Who can use it
 

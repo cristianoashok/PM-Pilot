@@ -21,7 +21,7 @@
     "dist:linux": "electron-builder --linux AppImage"
   },
   "dependencies": {
-    "jose": "5.10.0"
+    "jose": "6.3.0"
   },
   "bugs": {
     "url": "https://github.com/cristianoashok/pm-pilot/security/advisories/new"

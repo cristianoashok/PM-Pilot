@@ -29,8 +29,8 @@
   "homepage": "https://github.com/cristianoashok/pm-pilot#readme",
   "main": "electron/main.js",
   "devDependencies": {
-    "electron": "33.4.11",
-    "electron-builder": "25.1.8"
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "org.pmpilot.app",

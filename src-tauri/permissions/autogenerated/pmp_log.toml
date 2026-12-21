@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pmp-log"
+description = "Enables the pmp_log command without any pre-configured scope."
+commands.allow = ["pmp_log"]
+
+[[permission]]
+identifier = "deny-pmp-log"
+description = "Denies the pmp_log command without any pre-configured scope."
+commands.deny = ["pmp_log"]

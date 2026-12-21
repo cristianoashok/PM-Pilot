@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PM Pilot</title>
+<style>
+  html,body{margin:0;height:100%;background:#111113;color:#a1a1aa;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+  .bar{position:fixed;top:0;left:0;right:0;height:40px}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:0 24px}
+  .ring{width:22px;height:22px;border:2px solid #3f3f46;border-top-color:#f26b2a;border-radius:50%;animation:s .9s linear infinite}
+  @keyframes s{to{transform:rotate(1turn)}}
+  @media (prefers-reduced-motion:reduce){.ring{animation:none}}
+  h1{margin:0;font-size:15px;font-weight:600;color:#e4e4e7}
+  pre{max-width:640px;white-space:pre-wrap;color:#fca5a5;font:12px/1.5 ui-monospace,Consolas,monospace;margin:0}
+  .err .ring{display:none}
+</style>
+</head>
+<body>
+<div class="bar" id="pmpLoadBar"></div>
+<main id="box" aria-live="polite">
+  <div class="ring" aria-hidden="true"></div>
+  <h1 id="msg">Starting PM Pilot…</h1>
+  <pre id="why"></pre>
+</main>
+<script>
+  /* the window calls this when the built-in server could not start */
+  window.pmpShowError = function (text) {
+    document.getElementById('box').classList.add('err');
+    document.getElementById('msg').textContent = 'PM Pilot could not start';
+    document.getElementById('why').textContent = String(text || '');
+  };
+</script>
+</body>
+</html>

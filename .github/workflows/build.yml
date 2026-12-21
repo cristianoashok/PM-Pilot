@@ -28,3 +28,21 @@ jobs:
             dist/*.exe
             dist/*.dmg
             dist/*.AppImage
+  # The new desktop app (Tauri). Stage 1: the window is Tauri, the server is still the Node server, run by a bundled node.exe.
+  desktop-tauri:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - name: Bundle this Node as the app's server runtime
+        shell: pwsh
+        run: Copy-Item (Get-Command node).Source src-tauri/binaries/node-x86_64-pc-windows-msvc.exe
+      - run: npx tauri build --bundles nsis
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pm-pilot-tauri-windows
+          path: src-tauri/target/release/bundle/nsis/*.exe

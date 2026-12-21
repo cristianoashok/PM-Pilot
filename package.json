@@ -18,7 +18,9 @@
     "desktop": "electron .",
     "dist:win": "electron-builder --win nsis portable",
     "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux AppImage"
+    "dist:linux": "electron-builder --linux AppImage",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "jose": "5.10.0"
@@ -29,6 +31,7 @@
   "homepage": "https://github.com/cristianoashok/pm-pilot#readme",
   "main": "electron/main.js",
   "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
     "electron": "33.4.11",
     "electron-builder": "25.1.8"
   },

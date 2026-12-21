@@ -66,7 +66,7 @@ jobs:
             $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$v/PM-Pilot_${v}_x64-setup.exe"
             @{ version = $v; notes = "PM Pilot $v"; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); platforms = @{ 'windows-x86_64' = @{ signature = (Get-Content $sig -Raw).Trim(); url = $url } } } | ConvertTo-Json -Depth 4 | Set-Content out/latest.json
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: pm-pilot-windows, path: out/* }
       # A release made on GitHub's Releases page (Draft a new release, with a new tag) gets the files added to it;
       # a tag pushed without a release gets a new release.

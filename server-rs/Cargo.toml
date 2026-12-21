@@ -1,0 +1,30 @@
+[package]
+name = "pm-pilot-server"
+version = "2.0.0"
+description = "PM Pilot server in Rust: the same addresses and answers as the Node server in server/"
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "pmp_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pm-pilot-server"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "io-std", "io-util", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+scrypt = { version = "0.11", default-features = false }
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+subtle = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[profile.release]
+opt-level = 3

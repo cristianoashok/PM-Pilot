@@ -5,7 +5,7 @@ const dump = require('./docx-text.js'); const FX = path.join(__dirname, 'fixture
 function entry(buf, name) { let e = buf.length - 22; while (buf.readUInt32LE(e) !== 0x06054b50) e--; const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16);
   for (let i = 0; i < n; i++) { const m = buf.readUInt16LE(p + 10), csz = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42), fn = buf.toString('utf8', p + 46, p + 46 + nl);
     if (fn === name) { const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28), d = buf.subarray(ds, ds + csz); return (m === 0 ? d : zlib.inflateRawSync(d)).toString('utf8'); } p += 46 + nl + xl + cl; } }
-test('the dump keeps every cell: a table row has as many cells as the source row', () => {
+test('the dump keeps every cell: a table row has as many cells as the source row', { skip: !fs.existsSync(FX) && 'private charter file not in this copy' }, () => {
   const buf = fs.readFileSync(FX), xml = entry(buf, 'word/document.xml'), lines = dump(buf);
   /* source rows: the top-level cells (w:tc) of each row, by a plain count of the row's own cells */
   const rows = [], seq = []; const rowRe = /<w:tr[ >][\s\S]*?<\/w:tr>/g; let m; while ((m = rowRe.exec(xml))) { const tr = m[0]; if ((tr.match(/<w:tr[ >]/g) || []).length > 1) continue; const n = (tr.match(/<w:tc>/g) || []).length; rows.push(n); if (n >= 2 && /<w:t(?: [^>]*)?>[^<]*\S/.test(tr)) seq.push(n); }

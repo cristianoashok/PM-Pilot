@@ -5,9 +5,10 @@ const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright').chromium; } catch (e2) { /* not installed */ } }
 const { createServer, configFromEnv } = require('../server/index'); const PW = 'a long password 1';
-const CHARTER = fs.readFileSync(path.join(__dirname, 'fixtures', 'warrenville-charter.docx')).toString('base64');
+/* the charter is a private project file: kept out of the public repository, so this check is skipped where it is missing */
+const CHARTER_FILE = path.join(__dirname, 'fixtures', 'warrenville-charter.docx'), CHARTER = fs.existsSync(CHARTER_FILE) ? fs.readFileSync(CHARTER_FILE).toString('base64') : '';
 
-test('Planning & WBS: an edit is saved by the real save path and is there after the project is reloaded; redrawing does not save', { skip: !chromium }, async () => {
+test('Planning & WBS: an edit is saved by the real save path and is there after the project is reloaded; redrawing does not save', { skip: !chromium || !CHARTER }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-')); const app = createServer(configFromEnv({}, { dataDir: dir, port: 0, sessionSecret: 'test-secret-test-secret-test-secret' }));
   await new Promise(ok => app.server.listen(0, '127.0.0.1', ok)); const base = 'http://127.0.0.1:' + app.server.address().port; app.cfg.baseUrl = base;
   const post = async (p, body, cookie) => { const r = await fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) }); return { cookie: (r.headers.get('set-cookie') || '').split(';')[0], json: await r.json().catch(() => ({})) }; };

@@ -1,4 +1,4 @@
-//! Content Security Policy, the same as server/lib/csp.js: the page may run only its own files and the inline
+//! Content Security Policy: the page may run only its own files and the inline
 //! scripts whose SHA-256 is listed. No eval, no plugins, no framing.
 
 use base64::Engine;

@@ -1,4 +1,4 @@
-//! One-time approval tokens, the same as server/lib/approvals.js.
+//! One-time approval tokens.
 //! When the PM presses approve, publish or push, the app asks for a token naming the session, the kind of action and a
 //! hash of the exact payload. Every Jira, Confluence and email write needs a matching, unused token: never another
 //! session's, another action's, a changed payload's, and never twice. One token may cover a listed batch (a sprint push).

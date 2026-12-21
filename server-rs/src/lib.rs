@@ -1,6 +1,6 @@
-//! PM Pilot server in Rust. It answers the same addresses as the Node server in server/, so the app,
-//! shim/door.js and the tests work with either. Built one area at a time (see the Tauri plan):
-//! stage 2 skeleton, stage 3 accounts and sign-in; storage, access, AI and Jira follow.
+//! PM Pilot server in Rust: accounts and company sign-in, documents (SQLite), project members, the audit log,
+//! approvals, AI, Jira, Confluence and Asana. The desktop app runs it inside its window program (desktop.rs);
+//! `pm-pilot-server` runs it as a shared team server.
 
 pub mod access;
 pub mod ai;
@@ -11,9 +11,11 @@ pub mod audit;
 pub mod auth;
 pub mod config;
 pub mod csp;
+pub mod desktop;
 pub mod http;
 pub mod jira;
 pub mod oidc;
+pub mod reset;
 pub mod js;
 pub mod store;
 
@@ -21,11 +23,11 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 /// Builds the server for a configuration: accounts, the audit log and the routes.
-pub fn app(cfg: config::Config) -> axum::Router {
+pub fn app(cfg: config::Config) -> Result<axum::Router, String> {
     let auth = auth::Auth::open(&cfg);
     if auth.seed_demo() { eprintln!("Created the Test and demo account (sign in as testdemo). Change its password or delete it once you have your own account."); }
     let audit = audit::Audit::open(&cfg.data_dir, &auth.secret);
-    let store = store::Store::open(&cfg.data_dir).unwrap_or_else(|e| { eprintln!("{e}"); std::process::exit(1) });
+    let store = store::Store::open(&cfg.data_dir)?;
     let access = access::Access::open(&store);
     // installs from before project membership: every project already in the list gets the first PM or Admin as owner
     {
@@ -39,7 +41,7 @@ pub fn app(cfg: config::Config) -> axum::Router {
     }
     let cfg_mode = cfg.mode.clone();
     let state = Arc::new(http::App { cfg, auth, audit, store, access, approvals: approvals::Approvals::new(), audit_rate: Default::default(), http: reqwest::Client::builder().no_proxy().build().unwrap_or_default(), oidc: (cfg_mode == "oidc").then(oidc::Oidc::new) });
-    axum::Router::new().fallback(http::handle).with_state(state)
+    Ok(axum::Router::new().fallback(http::handle).with_state(state))
 }
 
 /// Serves until the future `stop` finishes.

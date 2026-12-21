@@ -1,4 +1,4 @@
-//! Small pieces of JavaScript behaviour the Node server relies on, so answers match it exactly:
+//! Small pieces of JavaScript behaviour the answers depend on (the app is JavaScript, and the data was first written by a Node server):
 //! comparing values with < and >, comparing strings in UTF-16 order, JSON.stringify equality.
 
 use std::cmp::Ordering;

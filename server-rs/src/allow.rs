@@ -1,5 +1,5 @@
-//! What a Jira or Confluence write may touch, the same lists as server/lib/allow.js. Anything outside them is refused
-//! before it is sent: only the fields PM Pilot manages, only this project's Jira items and Confluence space.
+//! What a Jira or Confluence write may touch. Anything else is refused before it is sent:
+//! only the fields PM Pilot manages, only this project's Jira items and Confluence space.
 
 use serde_json::Value;
 

@@ -1,4 +1,4 @@
-//! The audit log, the same file and format as server/lib/audit.js: audit.log in the data folder, one JSON line per event,
+//! The audit log, audit.log in the data folder, one JSON line per event,
 //! each line carrying a keyed hash (HMAC-SHA256) of the line before it, so a changed, removed or reordered line is found.
 
 use std::fs::{self, OpenOptions};
@@ -36,7 +36,7 @@ fn clip(s: &str, n: usize) -> String {
     String::from_utf16_lossy(&units)
 }
 
-/// JSON.stringify of a string, so hashes match the Node server's byte for byte.
+/// JSON.stringify of a string, so hashes match the lines the earlier Node server wrote, byte for byte.
 pub fn js_string(s: &str) -> String { serde_json::to_string(s).unwrap_or_default() }
 
 pub fn now_iso() -> String { chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string() }

@@ -1,5 +1,5 @@
-//! Company sign-in through an OpenID Connect provider (Entra ID, Okta, Google Workspace, Keycloak ...), the same as the
-//! Oidc class in server/lib/auth.js: authorization code with PKCE, a nonce, and the sign-in state kept in a short-lived
+//! Company sign-in through an OpenID Connect provider (Entra ID, Okta, Google Workspace, Keycloak ...):
+//! authorization code with PKCE, a nonce, and the sign-in state kept in a short-lived
 //! signed cookie, so nothing waits in server memory. Roles come from one claim of the ID token.
 
 use std::time::{Duration, Instant};
@@ -17,7 +17,7 @@ use crate::config::Config;
 use crate::http::Fail;
 use crate::js::truthy;
 
-/// An error with no status: the Node server answers it as "Something went wrong on the server" (500).
+/// An error with no status: it is answered as "Something went wrong on the server" (500).
 fn plain(msg: &str) -> Fail { Fail::new(0, msg) }
 
 pub struct Oidc {

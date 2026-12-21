@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright').chromium; } catch (e2) { /* not installed */ } }
-const { createServer, configFromEnv } = require('../server/index'); const fake = require('./fixtures/asana-fake');
+const { createServer, configFromEnv } = require('./helpers/server'); const fake = require('./fixtures/asana-fake');
 const PW = 'a long password 1';
 
 async function withAsana(fn, mode) {

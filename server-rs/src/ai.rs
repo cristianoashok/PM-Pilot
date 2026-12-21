@@ -1,4 +1,4 @@
-//! AI calls go through the server, so the API key never reaches the browser. The same as server/lib/ai.js.
+//! AI calls go through the server, so the API key never reaches the browser.
 
 use std::collections::HashMap;
 

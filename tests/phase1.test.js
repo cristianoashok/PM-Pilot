@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const cp = require('child_process');
-const { createServer, configFromEnv } = require('../server/index');
+const { createServer, configFromEnv } = require('./helpers/server');
 
 function boot() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-'));

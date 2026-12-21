@@ -4,6 +4,8 @@ users.json
 db.json
 audit.log
 access.json
+pmpilot.db
+pmpilot.db-*
 *.key
 *.pem
 .env
@@ -19,6 +21,9 @@ dist/
 out/
 build/
 release/
+portable/
+src-tauri/ci.conf.json
+server-rs/target/
 *.exe
 *.msi
 *.dmg

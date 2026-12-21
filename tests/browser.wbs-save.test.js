@@ -4,7 +4,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright').chromium; } catch (e2) { /* not installed */ } }
-const { createServer, configFromEnv } = require('../server/index'); const PW = 'a long password 1';
+const { createServer, configFromEnv } = require('./helpers/server'); const PW = 'a long password 1';
 /* the charter is a private project file: kept out of the public repository, so this check is skipped where it is missing */
 const CHARTER_FILE = path.join(__dirname, 'fixtures', 'warrenville-charter.docx'), CHARTER = fs.existsSync(CHARTER_FILE) ? fs.readFileSync(CHARTER_FILE).toString('base64') : '';
 

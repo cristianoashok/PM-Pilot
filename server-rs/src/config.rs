@@ -1,4 +1,4 @@
-//! Settings, read from the environment the same way server/index.js (configFromEnv) reads them.
+//! Settings, read from the environment.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -31,7 +31,7 @@ pub struct Config {
     pub oidc: OidcConfig,
 }
 
-/// Company sign-in settings (OIDC_*), the same names and defaults as the Node server
+/// Company sign-in settings (OIDC_*)
 #[derive(Clone, Debug, Default)]
 pub struct OidcConfig {
     pub issuer: String,
@@ -97,7 +97,7 @@ impl Config {
         }
     }
 
-    /// The checks server/index.js makes before it starts: Err is the message it stops with.
+    /// The checks made before the server starts: Err is the message it stops with.
     pub fn check(&self) -> Result<(), String> {
         if self.mode != "local" && self.mode != "oidc" { return Err("AUTH_MODE must be \"local\" or \"oidc\"".into()); }
         if self.mode == "oidc" && (self.oidc.issuer.is_empty() || self.oidc.client_id.is_empty()) { return Err("OIDC needs OIDC_ISSUER and OIDC_CLIENT_ID".into()); }

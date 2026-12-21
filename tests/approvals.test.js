@@ -2,7 +2,7 @@
 /* Phase 4: nothing is written to Jira or Confluence without a one-time approval for exactly that content. */
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
-const { createServer, configFromEnv } = require('../server/index'); const { hashOf } = require('../server/lib/approvals');
+const { createServer, configFromEnv } = require('./helpers/server'); const { hashOf } = require('./helpers/server');
 let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright').chromium; } catch (e2) { /* not installed */ } }
 const PW = 'a long password 1';
 

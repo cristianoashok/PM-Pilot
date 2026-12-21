@@ -2,7 +2,7 @@
 /* Company sign-in (OpenID Connect) against a mock identity provider. */
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
-const { createServer, configFromEnv } = require('../server/index');
+const { createServer, configFromEnv } = require('./helpers/server');
 
 async function mockIdp() {
   const jose = require('jose'); const { publicKey, privateKey } = await jose.generateKeyPair('RS256'); const jwk = await jose.exportJWK(publicKey); jwk.kid = 'k1'; jwk.alg = 'RS256';

@@ -1,7 +1,25 @@
 'use strict';
-/* The Asana tool: read only, Jira-shaped output, statuses from the board section or the Status field. Uses a fake Asana, never the network. */
-const test = require('node:test'); const assert = require('node:assert');
-const asana = require('../server/lib/asana'); const fake = require('./fixtures/asana-fake');
+/* The Asana tool: read only, Jira-shaped output, statuses from the board section or the Status field. Uses a fake Asana, never the network.
+   Each call goes through the server's /api/mcp/<tool>, as the app makes it; one server runs per Asana setting. */
+const test = require('node:test'); const assert = require('node:assert'); const fs = require('fs'); const os = require('os'); const path = require('path');
+const { createServer, configFromEnv } = require('./helpers/server'); const fake = require('./fixtures/asana-fake');
+const servers = new Map();
+test.after(async () => { for (const p of servers.values()) { const s = await p; await new Promise(r => s.app.server.close(r)); } });
+async function serverFor(cfg) {
+  const key = JSON.stringify(cfg.asana); if (servers.has(key)) return servers.get(key);
+  const p = (async () => {
+    const app = createServer(configFromEnv({}, { dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-')), sessionSecret: 'test-secret-test-secret-test-secret', asana: cfg.asana }));
+    await new Promise(ok => app.server.listen(0, '127.0.0.1', ok)); const base = app.cfg.baseUrl;
+    const r = await fetch(base + '/auth/setup', { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify({ name: 'Ann', email: 'ann@x.org', password: 'correct horse battery' }) });
+    return { app, base, cookie: r.headers.get('set-cookie').split(';')[0] };
+  })();
+  servers.set(key, p); return p;
+}
+const asana = { async callTool(cfg, tool, input) {
+  const s = await serverFor(cfg);
+  const r = await fetch(s.base + '/api/mcp/' + tool, { method: 'POST', headers: { 'content-type': 'application/json', origin: s.base, cookie: s.cookie }, body: JSON.stringify(input || {}) });
+  const j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.error), { status: r.status, code: j.code }); return j;
+} };
 const cfgFor = f => ({ asana: { token: 'tok-asana', base: f.base } });
 
 test('workspaces, projects (archived left out) and a project as Jira-shaped items, across pages', async () => {
@@ -31,6 +49,7 @@ test('a bad token, a missing token and a bad id are refused with plain codes', a
     await assert.rejects(() => asana.callTool({ asana: { token: 'nope', base: f.base } }, 'getAsanaWorkspaces'), e => e.code === 'needs_reauth');
     await assert.rejects(() => asana.callTool({ asana: { token: '', base: f.base } }, 'getAsanaWorkspaces'), e => e.code === 'server_not_connected');
     await assert.rejects(() => asana.callTool(cfgFor(f), 'getAsanaProjectData', { projectGid: '../x' }), e => e.status === 400);
-    await assert.rejects(() => asana.callTool(cfgFor(f), 'createAsanaTask', {}), e => e.code === 'not_in_manifest');
+    await assert.rejects(() => asana.callTool(cfgFor(f), 'createAsanaTask', {}), e => e.code === 'not_allowed', 'a write never reaches Asana');
+    await assert.rejects(() => asana.callTool(cfgFor(f), 'getAsanaNothing', {}), e => e.code === 'not_in_manifest');
   } finally { await f.close(); }
 });

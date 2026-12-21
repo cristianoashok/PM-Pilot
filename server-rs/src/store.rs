@@ -1,7 +1,7 @@
-//! The document store, with the same behaviour as server/lib/store.js, kept in SQLite (pmpilot.db in the data folder).
+//! The document store, kept in SQLite (pmpilot.db in the data folder).
 //! Documents are JSON objects at paths like "projects/<id>/project/scope". The order documents were first written in
 //! is kept (the Node store kept it too), because a query without a sort, and ties in a sort, follow it.
-//! On first start an existing db.json is copied in once; db.json itself is left as it was.
+//! On first start an existing db.json (from the earlier Node server) is copied in once; db.json itself is left as it was.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -39,7 +39,8 @@ impl Store {
             CREATE TABLE IF NOT EXISTS docs (path TEXT PRIMARY KEY, pos INTEGER NOT NULL, data TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS docs_pos ON docs(pos);
             CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);").map_err(|e| e.to_string())?;
-        crate::audit::restrict(&file);
+        // the database and its write-ahead files hold project data: readable by this account only
+        for f in [file.clone(), dir.join("pmpilot.db-wal"), dir.join("pmpilot.db-shm")] { if f.exists() { crate::audit::restrict(&f); } }
         if fresh {
             let old = dir.join("db.json");
             if old.exists() {

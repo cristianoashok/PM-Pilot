@@ -1,13 +1,14 @@
-// PM Pilot desktop app (Tauri). Stage 1 of the move off Electron:
-// the window is Tauri, the server is still the Node server, started with the bundled Node on this computer only.
-// Later stages replace that Node server with a Rust one that answers the same addresses.
+// PM Pilot desktop app (Tauri). The window shows the PM Pilot page; the server (server-rs, the pmp_server library)
+// runs inside this same program on 127.0.0.1 on a free port. Keys: see keys.rs. Updates: GitHub Releases, signed.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod keys;
+
+use std::collections::HashMap;
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{mpsc, Mutex};
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::{json, Value};
@@ -18,11 +19,8 @@ const ZOOM_DEFAULT: f64 = 0.9;
 const ZOOM_MIN: f64 = 0.5;
 const ZOOM_MAX: f64 = 2.0;
 
-/// The running Node server. Closing its input tells it to save and stop.
-struct Server {
-    child: Mutex<Option<Child>>,
-    input: Mutex<Option<ChildStdin>>,
-}
+/// The built-in server while it runs.
+struct Server(Mutex<Option<pmp_server::desktop::Running>>);
 
 /// Where PM Pilot keeps its files: the same folder the Electron build used (%APPDATA%\PM Pilot on Windows),
 /// so projects, accounts, settings.json and pmpilot.env carry over without copying.
@@ -72,91 +70,55 @@ fn pmp_log(app: tauri::AppHandle, text: String) {
     }
 }
 
-/// The bundled Node: next to the app's own program, or (while developing) the one on PATH.
-fn node_program() -> PathBuf {
-    let name = if cfg!(windows) { "node.exe" } else { "node" };
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let p = dir.join(name);
-            if p.exists() { return p; }
-        }
-    }
-    PathBuf::from("node")
-}
-
-/// The server files: bundled with the app, or (while developing) the repository itself.
-fn server_root(app: &tauri::AppHandle) -> PathBuf {
+/// The app's page files (app/ and shim/): bundled with the app, or (while developing) the repository itself.
+fn app_root(app: &tauri::AppHandle) -> PathBuf {
     if let Ok(r) = app.path().resource_dir() {
-        if r.join("server").join("desktop.js").exists() { return r; }
+        if r.join("app").join("index.html").exists() { return r; }
     }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// Starts the Node server and waits for the one line that says where it listens.
-fn start_server(app: &tauri::AppHandle, home: &Path) -> Result<(String, Child, ChildStdin), String> {
-    let root = server_root(app);
+/// Starts the built-in server inside this program, on this computer only, on a free port.
+fn start_server(app: &tauri::AppHandle, home: &Path) -> Result<String, String> {
     let _ = fs::create_dir_all(home.join("data"));
-    let log = fs::File::create(home.join("server.log")).ok();
-    let mut cmd = Command::new(node_program());
-    cmd.arg(root.join("server").join("desktop.js"))
-        .current_dir(&root)
-        .env("PMP_DATA_DIR", home.join("data"))
-        .env("PMP_ENV_FILE", home.join("pmpilot.env"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(match log { Some(f) => Stdio::from(f), None => Stdio::null() });
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // no console window
-    }
-    let mut child = cmd.spawn().map_err(|e| format!("Could not start the built-in server: {e}"))?;
-    let stdin = child.stdin.take().ok_or("The built-in server has no input")?;
-    let stdout = child.stdout.take().ok_or("The built-in server has no output")?;
-    let (tx, rx) = mpsc::channel::<Result<String, String>>();
-    std::thread::spawn(move || {
-        let mut reader = BufReader::new(stdout);
-        let mut line = String::new();
-        let mut sent = false;
-        loop {
-            line.clear();
-            match reader.read_line(&mut line) {
-                Ok(0) | Err(_) => break,
-                Ok(_) => {
-                    if !sent {
-                        if let Some(u) = line.trim().strip_prefix("PMP_URL ") { let _ = tx.send(Ok(u.to_string())); sent = true; }
-                        else if let Some(e) = line.trim().strip_prefix("PMP_ERROR ") { let _ = tx.send(Err(e.to_string())); sent = true; }
-                    }
-                }
-            }
-        }
-        // keep reading until the server ends, so its output never fills up and blocks it
-        let mut rest = Vec::new();
-        let _ = reader.read_to_end(&mut rest);
-        if !sent { let _ = tx.send(Err("The built-in server stopped before it was ready. Details are in server.log in the PM Pilot folder.".into())); }
-    });
-    match rx.recv_timeout(Duration::from_secs(60)) {
-        Ok(Ok(url)) => Ok((url, child, stdin)),
-        Ok(Err(e)) => { let _ = child.kill(); Err(e) }
-        Err(_) => { let _ = child.kill(); Err("The built-in server did not answer within a minute.".into()) }
+    let mut env: HashMap<String, String> = std::env::vars().collect();
+    env.extend(keys::settings(&home.join("pmpilot.env")));
+    env.insert("PMP_DATA_DIR".into(), home.join("data").to_string_lossy().into_owned());
+    let root = app_root(app);
+    let running = tauri::async_runtime::block_on(pmp_server::desktop::start(root, env)).map_err(|e| format!("Could not start the built-in server: {e}"))?;
+    let url = running.url.clone();
+    if let Some(s) = app.try_state::<Server>() { *s.0.lock().unwrap() = Some(running); }
+    Ok(url)
+}
+
+/// Closing the window: the server stops taking requests and finishes the ones in progress.
+fn stop_server(app: &tauri::AppHandle) {
+    if let Some(s) = app.try_state::<Server>() {
+        if let Some(r) = s.0.lock().ok().and_then(|mut g| g.take()) { tauri::async_runtime::block_on(r.stop()); }
     }
 }
 
-fn stop_server(app: &tauri::AppHandle) {
-    if let Some(s) = app.try_state::<Server>() {
-        // closing the input asks the server to save and stop; it gets a moment, then it is ended
-        if let Ok(mut i) = s.input.lock() { if let Some(mut w) = i.take() { let _ = w.flush(); drop(w); } }
-        if let Ok(mut c) = s.child.lock() {
-            if let Some(mut child) = c.take() {
-                for _ in 0..30 {
-                    if let Ok(Some(_)) = child.try_wait() { return; }
-                    std::thread::sleep(Duration::from_millis(100));
-                }
-                let _ = child.kill();
-                let _ = child.wait();
-            }
-        }
-    }
+/// Looks for a newer version on GitHub Releases a little after start. When there is one, it asks before installing.
+fn check_for_update(app: tauri::AppHandle) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    use tauri_plugin_updater::UpdaterExt;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        let Ok(updater) = app.updater() else { return };
+        let Ok(Some(update)) = updater.check().await else { return };
+        let ask = format!("PM Pilot {} is ready (you have {}). Install it now? PM Pilot closes, updates and opens again; your projects are kept.", update.version, update.current_version);
+        let app2 = app.clone();
+        app.dialog().message(ask).title("Update PM Pilot").buttons(MessageDialogButtons::OkCancelCustom("Install and restart".into(), "Later".into()))
+            .show(move |yes| {
+                if !yes { return; }
+                tauri::async_runtime::spawn(async move {
+                    match update.download_and_install(|_, _| {}, || {}).await {
+                        Ok(()) => { stop_server(&app2); app2.restart(); }
+                        Err(e) => { app2.dialog().message(format!("The update could not be installed: {e}")).title("Update PM Pilot").show(|_| {}); }
+                    }
+                });
+            });
+    });
 }
 
 fn origin_of(u: &Url) -> String { u.origin().ascii_serialization() }
@@ -167,7 +129,9 @@ fn main() {
             if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
         }))
         .plugin(tauri_plugin_opener::init())
-        .manage(Server { child: Mutex::new(None), input: Mutex::new(None) })
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(Server(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![pmp_zoom, pmp_log])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -194,19 +158,14 @@ fn main() {
                 })
                 .build()?;
             let _ = win.set_zoom(zoom);
+            if !cfg!(debug_assertions) { check_for_update(handle.clone()); }
 
             std::thread::spawn(move || {
                 let remote = std::env::var("PMP_REMOTE_URL").ok().filter(|s| !s.trim().is_empty())
                     .or_else(|| read_settings(&home).get("remoteUrl").and_then(|v| v.as_str()).map(|s| s.to_string()).filter(|s| !s.trim().is_empty()));
                 let target = match remote {
                     Some(r) => Ok(r.trim_end_matches('/').to_string()),
-                    None => start_server(&handle, &home).map(|(url, child, input)| {
-                        if let Some(s) = handle.try_state::<Server>() {
-                            *s.child.lock().unwrap() = Some(child);
-                            *s.input.lock().unwrap() = Some(input);
-                        }
-                        url
-                    }),
+                    None => start_server(&handle, &home),
                 };
                 let Some(w) = handle.get_webview_window("main") else { return };
                 match target.and_then(|u| Url::parse(&(u + "/")).map_err(|e| e.to_string())) {

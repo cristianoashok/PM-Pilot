@@ -1,4 +1,4 @@
-//! Asana through its REST API, the same as server/lib/asana.js. READ ONLY: there is no write call here.
+//! Asana through its REST API. READ ONLY: there is no write call here.
 //! The app asks for a project and gets its tasks back in the shape Jira's issues have, so one mapping page and one sync
 //! serve both tools. Sign-in is a personal access token held on the server (ASANA_TOKEN); it never reaches the browser.
 

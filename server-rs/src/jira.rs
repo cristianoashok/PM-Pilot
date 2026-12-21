@@ -1,4 +1,4 @@
-//! Jira and Confluence Cloud through their REST APIs, answering the same tool calls the app makes (server/lib/jira.js).
+//! Jira and Confluence Cloud through their REST APIs, answering the same tool calls the app makes.
 //! Nothing here writes unless the PM approved it in the app first: the route checks the approval, this carries it out.
 
 use base64::engine::general_purpose::STANDARD;

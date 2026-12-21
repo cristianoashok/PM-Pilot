@@ -6,13 +6,14 @@ This page says what PM Pilot stores, where, and what it sends to other services.
 
 | Where | What | Who can read it |
 | --- | --- | --- |
-| Server data folder: `db.json` (mode 0600) | Project data: charter, scope, WBS, schedule, risks, decisions, meetings, reports, team, activity lines | Members of each project; Management reads all projects, read only |
-| Server data folder: `access.json` | Who is on each project (owners, PMs, viewers) | Admin and project owners |
+| Server data folder: `pmpilot.db` (SQLite, mode 0600) | Project data: charter, scope, WBS, schedule, risks, decisions, meetings, reports, team, activity lines | Members of each project; Management reads all projects, read only |
+| Server data folder: `pmpilot.db` | Who is on each project (owners, PMs, viewers) | Admin and project owners |
 | Server data folder: `users.json`, `secret.key` (mode 0600) | Accounts: name, email, role, password hash (scrypt). The signing secret | The server only |
 | Server data folder: `audit.log` (mode 0600) | One line per action: who, when, project, action, target. No document text, no keys, no passwords | Admins only (view and export) |
 | This browser: local storage | Your preferences, AI provider choices, limits and monthly usage totals, drafts | You, on this device |
 | This browser: API keys | AI provider keys you paste. They stay in this browser; with "Forget my keys when I close the browser" they are kept for the tab only | You, on this device |
-| Desktop app | The same server data folder, inside the app's user-data folder | Whoever can open that folder |
+| Desktop app | The same server data folder, in `%APPDATA%\PM Pilot\data` | Whoever can open that folder |
+| Desktop app: Windows Credential Manager | The AI, Jira and Asana keys from `pmpilot.env` (moved there at each start) | Your Windows account |
 
 In the Claude-artifact demo, everything is kept in the browser and the sign-in protects nothing.
 

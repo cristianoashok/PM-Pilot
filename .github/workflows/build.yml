@@ -2,6 +2,8 @@ name: Build
 on:
   push: { tags: ['v*'] }
   workflow_dispatch:
+permissions:
+  contents: write # a tag build publishes a GitHub Release (the installer, the portable zip and latest.json for updates)
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -11,41 +13,63 @@ jobs:
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
-      - name: Build the Rust server, so the Node-vs-Rust checks run
+      - name: Build the server the tests run
         run: cargo build --release --manifest-path server-rs/Cargo.toml
       - run: npm test
+  # The Windows app: one program (window + built-in server), a per-user installer and a portable zip.
   desktop:
     needs: test
-    strategy: { matrix: { os: [windows-latest, macos-latest, ubuntu-latest] } }
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
-      - run: npx electron-builder --publish never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pm-pilot-${{ matrix.os }}
-          path: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.AppImage
-  # The new desktop app (Tauri). Stage 1: the window is Tauri, the server is still the Node server, run by a bundled node.exe.
-  desktop-tauri:
-    needs: test
     runs-on: windows-latest
+    env:
+      # Updates: the private key that signs them (Settings > Secrets and variables > Actions). Without it the build
+      # still works, but makes no update files, and installed copies are not offered this version.
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # Code signing (removes the SmartScreen "unknown publisher" warning): a .pfx certificate, base64, and its password.
+      # Not set up yet; the build is unsigned until these two secrets exist.
+      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
-      - name: Bundle this Node as the app's server runtime
+      - name: Version and build settings
         shell: pwsh
-        run: Copy-Item (Get-Command node).Source src-tauri/binaries/node-x86_64-pc-windows-msvc.exe
-      - run: npx tauri build --bundles nsis
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          $conf = @{ version = $v; bundle = @{ createUpdaterArtifacts = [bool]$env:TAURI_SIGNING_PRIVATE_KEY; windows = @{} } }
+          if ($env:WINDOWS_CERTIFICATE) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'cert.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE))
+            $pw = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $pw
+            $conf.bundle.windows = @{ certificateThumbprint = $cert.Thumbprint; digestAlgorithm = 'sha256'; timestampUrl = 'http://timestamp.digicert.com' }
+          }
+          $conf | ConvertTo-Json -Depth 5 | Set-Content src-tauri/ci.conf.json
+          "PMP_VERSION=$v" >> $env:GITHUB_ENV
+      - run: npx tauri build --bundles nsis --config src-tauri/ci.conf.json
+      - name: Collect the installer, the portable zip and the update file
+        shell: pwsh
+        run: |
+          $v = $env:PMP_VERSION; $out = New-Item -ItemType Directory -Force out
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "out/PM-Pilot_${v}_x64-setup.exe"
+          $p = New-Item -ItemType Directory -Force "portable/PM Pilot"
+          Copy-Item src-tauri/target/release/pm-pilot.exe "$p/PM Pilot.exe"
+          Copy-Item -Recurse app, shim $p
+          Compress-Archive -Path "portable/PM Pilot" -DestinationPath "out/PM-Pilot_${v}_x64-portable.zip"
+          $sig = "$($setup.FullName).sig"
+          if (Test-Path $sig) {
+            $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$v/PM-Pilot_${v}_x64-setup.exe"
+            @{ version = $v; notes = "PM Pilot $v"; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); platforms = @{ 'windows-x86_64' = @{ signature = (Get-Content $sig -Raw).Trim(); url = $url } } } | ConvertTo-Json -Depth 4 | Set-Content out/latest.json
+          }
       - uses: actions/upload-artifact@v4
-        with:
-          name: pm-pilot-tauri-windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
+        with: { name: pm-pilot-windows, path: out/* }
+      - name: Publish the release (tag builds only)
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem out/*).FullName --title "PM Pilot $env:PMP_VERSION" --generate-notes

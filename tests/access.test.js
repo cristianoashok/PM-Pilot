@@ -2,7 +2,7 @@
 /* Roles and per-project access, enforced by the server on every /api/db call. */
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
-const { createServer, configFromEnv } = require('../server/index');
+const { createServer, configFromEnv } = require('./helpers/server');
 
 function boot(over, dir) {
   dir = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-'));
@@ -29,7 +29,7 @@ test('a forged browser session cannot read or write', async () => {
     const forged = [
       'pmp_session=' + Buffer.from(JSON.stringify({ sub: 'pia@x.org', role: 'admin', exp: Date.now() + 1e9 })).toString('base64url') + '.' + 'A'.repeat(43),
       'pmp_session=' + t.pia.split('=')[1].split('.')[0] + '.' + 'B'.repeat(43), 'pmp_session=', 'pmp_session=x.y', 'pz-user=pia@x.org; pmp_session=null',
-      /* a real signature from some other server */ 'pmp_session=' + (() => { const o = require('../server/lib/auth'); const a = new o.Auth({ ...s.cfg, dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-')), sessionSecret: 'another-secret-another-secret-12345' }); return a.sign({ sub: 'pia@x.org', role: 'admin' }); })()
+      /* a real signature from some other server */ 'pmp_session=' + (() => { const { createServer: other } = require('./helpers/server'); return other({ ...s.cfg, sessionSecret: 'another-secret-another-secret-12345' }).auth.sign({ sub: 'pia@x.org', role: 'admin' }); })()
     ];
     for (const c of forged) { assert.strictEqual((await get(s, c, 'projects/pa/project/scope')).status, 401, c.slice(0, 40)); assert.strictEqual((await put(s, c, 'projects/pa/project/scope', { hacked: 1 })).status, 401); assert.strictEqual((await call(s, '/api/me', { cookie: c })).status, 401); }
     assert.strictEqual((await call(s, '/api/db/get?path=projects/pa/project/scope')).status, 401, 'no cookie at all');
@@ -125,10 +125,10 @@ test('older installs: the first PM becomes Admin and owns the projects that were
     const a = (await call(s, '/auth/login', { body: { email: 'old@x.org', password: PW } })).cookie, b = (await call(s, '/auth/login', { body: { email: 'new@x.org', password: PW } })).cookie;
     assert.strictEqual((await call(s, '/api/me', { cookie: a })).json.role, 'admin'); assert.strictEqual((await call(s, '/api/me', { cookie: b })).json.role, 'pm');
     assert.strictEqual((await get(s, a, 'projects/old1/project/scope')).json.data.a, 1); assert.strictEqual((await get(s, b, 'projects/old1/project/scope')).status, 403);
-    assert.strictEqual(fs.statSync(path.join(dir, 'access.json')).mode & 0o777, 0o600);
+    assert.strictEqual(fs.statSync(path.join(dir, 'pmpilot.db')).mode & 0o777, 0o600, 'members are kept in the database');
   } finally { await s.close(); } });
 
 test('data files are private to the server account (mode 0600)', async () => {
   const s = await boot({ sessionSecret: '' }); try { const t = await team(s); await put(s, t.pia, 'projects/pa/x', { a: 1 }); s.store.flush();
-    for (const f of ['db.json', 'users.json', 'secret.key', 'access.json']) assert.strictEqual(fs.statSync(path.join(s.dir, f)).mode & 0o777, 0o600, f);
+    for (const f of ['pmpilot.db', 'pmpilot.db-wal', 'pmpilot.db-shm', 'users.json', 'secret.key', 'audit.log'].filter(f => !/-(wal|shm)$/.test(f) || fs.existsSync(path.join(s.dir, f)))) assert.strictEqual(fs.statSync(path.join(s.dir, f)).mode & 0o777, 0o600, f);
   } finally { await s.close(); } });

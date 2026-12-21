@@ -1,4 +1,4 @@
-//! Who can open which project, the same rules as server/lib/access.js, checked on every /api/db call.
+//! Who can open which project, checked on every /api/db call.
 //! A project has owners (PMs who run it and choose who is on it), other PMs, and viewers. Management reads every
 //! project and never writes. An Admin manages membership and company settings and does not need project content.
 //! Membership is kept apart from the documents (in the database's settings table), so no /api/db call can change it.
@@ -87,7 +87,7 @@ impl Access {
     /// a project always keeps at least one owner; owners and PMs must be PM or Admin accounts
     pub fn set_members(&self, store: &Store, auth: &Auth, local: bool, pid: &str, owners: Option<&Value>, pms: Option<&Value>, viewers: Option<&Value>) -> Result<Value, Fail> {
         if !self.has(pid) { return Err(Fail::new(404, "No such project")); }
-        // the Node server fails on anything that is not a list (or empty), so this one does too
+        // the earlier Node server failed on anything that is not a list (or empty), and so does this one
         for v in [owners, pms, viewers] {
             let falsy = matches!(v, None | Some(Value::Null) | Some(Value::Bool(false))) || matches!(v, Some(Value::String(s)) if s.is_empty()) || matches!(v, Some(Value::Number(n)) if n.as_f64() == Some(0.0));
             if !falsy && !matches!(v, Some(Value::Array(_))) { return Err(Fail::new(500, "Something went wrong on the server")); }

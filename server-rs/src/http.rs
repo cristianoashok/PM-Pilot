@@ -1,4 +1,4 @@
-//! The addresses the app calls, answered the same way as server/index.js.
+//! The addresses the app calls, the same answers the app has always had.
 //! Stage 2 and 3: sign-in pages, first-account setup, sign in and out, the app files, People (admin) and /healthz.
 //! The /api/db, /api/me and /door.js answers come with stages 4 and 5; until then they say so with 501.
 
@@ -173,7 +173,7 @@ fn send(cfg: &Config, code: u16, body: Body2, extra: Vec<(&'static str, String)>
         }
         Body2::Text(s, t) => { h.insert(header::CONTENT_TYPE, HeaderValue::from_static(t)); s.into_bytes() }
         Body2::Bytes(b, t) => { h.insert(header::CONTENT_TYPE, HeaderValue::from_static(t)); b }
-        // an empty answer (a redirect) is an empty HTML page to the Node server, so it gets the same headers
+        // an empty answer (a redirect) is an empty HTML page, so it gets the same headers
         Body2::Empty => {
             if !has_type { h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8")); }
             if !has_csp { if let Ok(v) = HeaderValue::from_str(&csp::build("", &cfg.connect_src)) { h.insert("content-security-policy", v); } }
@@ -184,7 +184,7 @@ fn send(cfg: &Config, code: u16, body: Body2, extra: Vec<(&'static str, String)>
 }
 
 fn json_err(cfg: &Config, f: Fail) -> Response {
-    // the Node server answers {error} for thrown errors; a refusal with a code adds it
+    // an error answers {error}; a refusal with a code adds it
     let b = match f.code { Some(c) => json!({ "error": f.message, "code": c }), None => json!({ "error": f.message }) };
     send(cfg, f.status, Body2::Json(b), vec![])
 }
@@ -425,7 +425,7 @@ fn decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// /api/db/<op>: get, set, update, add, delete, query, with the access rules and audit lines of the Node server
+/// /api/db/<op>: get, set, update, add, delete, query, with the access rules and audit lines
 fn db_call(app: &App, user: &User, method: &Method, op: &str, query: &str, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
     let cfg = &app.cfg;
     let is_write = matches!(op, "set" | "update" | "add" | "delete");

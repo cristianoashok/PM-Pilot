@@ -2,7 +2,7 @@
 /* The audit log: written by the server, append only, only an Admin reads it. */
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
-const { createServer, configFromEnv } = require('../server/index'); const { hashOf } = require('../server/lib/approvals');
+const { createServer, configFromEnv } = require('./helpers/server'); const { hashOf } = require('./helpers/server');
 
 function boot(over) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-')); const app = createServer(configFromEnv({}, Object.assign({ dataDir: dir, port: 0, sessionSecret: 'test-secret-test-secret-test-secret' }, over)));

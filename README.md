@@ -11,8 +11,8 @@ A project manager's workspace: setup, scope & RTM, WBS and schedule, status repo
 
 PM Pilot runs two ways from the same code:
 
-- **Desktop app** (Windows, Mac, Linux): everything runs on your computer.
-- **Web app**: one small Node server your team signs in to.
+- **Desktop app** (Windows): everything runs on your computer, in one small program.
+- **Team server**: the same server, run for your team to sign in to (`pm-pilot-server`, written in Rust).
 
 ## What it looks like
 
@@ -45,16 +45,19 @@ Only project managers and management can open PM Pilot. Everyone else is turned 
 
 A fresh install (web server or desktop app) creates one ready-made account, **Test and demo** (an Admin with no projects, so you can create new ones). The password is not in this repository, only its hash. Change it after the first sign-in (File > People with access) or delete the account once you have your own. Set `PMP_NO_SEED=1` to skip it. You stay signed in for 14 days (`SESSION_HOURS=336`).
 
-To clear old accounts from an existing data folder: `node scripts/reset-accounts.js <data folder>` lists them; add `--yes` to remove them (copies are kept with a `.removed-` suffix). Project documents are not touched.
+To clear old accounts from an existing data folder (stop PM Pilot first): `pm-pilot-server --reset-accounts <data folder>` lists them; add `--yes` to remove them and every project membership (copies are kept with a `.removed-` suffix). Project documents are not touched.
 
-## Run the web app
+## Run the team server
+
+You need [Rust](https://rustup.rs) to build it; Node is only used for the tests and the build tools.
 
 ```
-npm install
 npm run app:copy -- path/to/pm-pilot-v2.html   # first time, or after rebuilding the app
 cp .env.example .env                            # optional settings
-npm start                                       # http://localhost:3000
+npm start                                       # builds and starts it: http://localhost:3000
 ```
+
+`npm start` builds `server-rs/target/release/pm-pilot-server`. On a server, copy that one program with the `app/` and `shim/` folders, and set `PMP_ROOT` to the folder that holds them.
 
 The first visit asks you to create the first account. That account is a project manager and adds everyone else at `/users`.
 
@@ -66,17 +69,24 @@ Set `AUTH_MODE=oidc`, `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, 
 
 ## Run or build the desktop app
 
+The desktop app is one Windows program ([Tauri](https://tauri.app)): the window and the server run together. It uses the WebView2 that comes with Windows 10 and 11.
+
 ```
 npm install
-npm run desktop          # open it
-npm run dist:win         # Windows installer and portable .exe (build on Windows, or use the GitHub workflow)
-npm run dist:mac
-npm run dist:linux
+npm run tauri:dev        # open it while developing
+npm run tauri:build      # the installer (build on Windows, or use the GitHub workflow)
 ```
 
-Tagging a release (`v2.0.0`) runs `.github/workflows/build.yml`, which tests the code and builds all three installers.
+Tagging a release (`v2.1.0`) runs `.github/workflows/build.yml`. It tests the code, then publishes a GitHub Release with:
+- `PM-Pilot_<version>_x64-setup.exe`: an installer for the current user (no admin rights needed);
+- `PM-Pilot_<version>_x64-portable.zip`: unzip anywhere and run `PM Pilot.exe`;
+- `latest.json`: what installed copies check for updates.
 
-The desktop app keeps its data in the app's user-data folder (File > Open data folder). To turn on AI or Jira, create `pmpilot.env` in the parent of that folder using the same lines as `.env.example`. To use a shared company server instead of local data, set `PMP_REMOTE_URL` to its address.
+**Updates.** A few seconds after it starts, the app checks GitHub Releases for a newer version. If there is one, it asks before installing. Updates are signed: the app only installs a file signed with the project's update key. The public half is in `src-tauri/tauri.conf.json`; the private half is the `TAURI_SIGNING_PRIVATE_KEY` secret in GitHub. Without that secret, releases still build but make no update files.
+
+**Code signing.** The installer is not code-signed yet, so Windows SmartScreen shows "unknown publisher" the first time. To sign it, add a code-signing certificate as the `WINDOWS_CERTIFICATE` (the .pfx, base64) and `WINDOWS_CERTIFICATE_PASSWORD` secrets; the workflow then signs every build.
+
+**Data and keys.** The desktop app keeps its data in `%APPDATA%\PM Pilot` (File > Open data folder). To turn on AI or Jira, create `pmpilot.env` in that folder using the same lines as `.env.example`. When the app starts, it moves `ANTHROPIC_API_KEY`, `JIRA_API_TOKEN` and `ASANA_TOKEN` into Windows Credential Manager and blanks them in the file, so keys are not left on disk as plain text. To change a key, type the new one into the file again. To remove one, delete `<NAME>.PM Pilot` under Windows Credentials in Credential Manager. To use a shared company server instead of local data, set `PMP_REMOTE_URL` to its address.
 
 ## AI and Jira
 
@@ -89,16 +99,16 @@ The desktop app keeps its data in the app's user-data folder (File > Open data f
 
 ## Using your own backend
 
-The app talks to the server only through `shim/door.js`, which provides four services: a document store, an AI call, Jira calls and file saving. To use your own database or services, change that file or the matching module in `server/lib/` (`store.js`, `ai.js`, `jira.js`). The app itself does not change.
+The app talks to the server only through `shim/door.js`, which provides four services: a document store, an AI call, Jira calls and file saving. To use your own database or services, change that file or the matching part of the server in `server-rs/src/` (`store.rs`, `ai.rs`, `jira.rs`). The app itself does not change.
 
 ## Layout
 
 ```
 app/        the PM Pilot page (one built HTML file)
 shim/       door.js: what the page uses to reach the server
-server/     the server: sign-in, roles, storage, AI, Jira
-electron/   the desktop wrapper
-tests/      npm test
+server-rs/  the server (Rust): sign-in, roles, storage, AI, Jira, Asana, audit log
+src-tauri/  the desktop app (Tauri): the window, the server inside it, keys and updates
+tests/      npm test (builds of server-rs are tested through its HTTP addresses)
 ```
 
 ## Security notes
@@ -124,9 +134,9 @@ Dependencies are pinned to exact versions and Dependabot proposes updates weekly
 ## Known limits
 
 - The app page is still one large built file. Splitting it into modules is the next step before outside contributions.
-- Storage is one JSON file: fine for a team, not for hundreds of users. Replace `server/lib/store.js` for a real database.
+- Storage is one SQLite file (`pmpilot.db`): fine for a team. For hundreds of users, replace `server-rs/src/store.rs` with a database server.
 - Live updates between people poll every few seconds.
-- Windows installers must be built on Windows (or by the GitHub workflow); the portable folder was built here.
+- The desktop app is built for Windows only. Tauri can build Mac and Linux versions too, but they are not tested.
 
 MIT license.
 

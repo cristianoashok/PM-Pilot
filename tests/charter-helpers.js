@@ -5,7 +5,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const zlib = require('zlib');
 let chromium = null; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require(require('child_process').execSync('npm root -g').toString().trim() + '/playwright').chromium; } catch (e2) { /* none */ } }
-const { createServer, configFromEnv } = require('../server/index');
+const { createServer, configFromEnv } = require('./helpers/server');
 const FX = path.join(__dirname, 'fixtures'), DOCX = path.join(FX, 'warrenville-charter.docx'), PDF = path.join(FX, 'warrenville-charter.pdf');
 
 /* read the Word file's own tables with no app code: unzip word/document.xml and split rows and cells */

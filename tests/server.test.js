@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const http = require('http');
-const { createServer, configFromEnv } = require('../server/index');
+const { createServer, configFromEnv } = require('./helpers/server');
 
 function boot(over) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pmp-'));
@@ -37,7 +37,7 @@ test('storage: set, get, update, add, query, delete, persistence', async () => {
     assert.strictEqual((await W('query', { path: 'projects/p1/notes', query: {} })).json.rows.length, 3);
     await W('set', { path: 'projects/p1/notes/n1/sub/x', data: { z: 1 } }); assert.strictEqual((await W('query', { path: 'projects/p1/notes', query: {} })).json.rows.length, 3, 'nested docs are not in the parent list');
     assert.strictEqual((await call(s, '/api/db/get?path=projects%2Fp1%2F..%2Fetc', { cookie: c })).status, 400);
-    s.store.flush(); const again = JSON.parse(fs.readFileSync(path.join(s.dir, 'db.json'), 'utf8')); assert.ok(again.docs['projects/p1/project/scope']);
+    s.store.flush(); assert.ok(s.store.get('projects/p1/project/scope').exists, 'saved in the database');
     await W('delete', { path: 'projects/p1/project/scope' }); assert.strictEqual((await call(s, '/api/db/get?path=projects/p1/project/scope', { cookie: c })).json.exists, false);
   } finally { await s.close(); } });
 

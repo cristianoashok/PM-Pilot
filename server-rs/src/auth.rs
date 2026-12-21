@@ -1,5 +1,5 @@
-//! Sign-in and roles, the same as server/lib/auth.js (local accounts; company sign-in comes in stage 7).
-//! users.json and secret.key in the data folder are shared with the Node server: the same scrypt password hashes
+//! Sign-in and roles: local accounts and signed session cookies (company sign-in: oidc.rs).
+//! users.json and secret.key in the data folder keep the format of the earlier Node server: the same scrypt password hashes
 //! and the same signed session cookie, so a person signed in by one server is signed in on the other.
 
 use std::collections::HashMap;
@@ -119,7 +119,7 @@ impl Auth {
 
     pub fn needs_setup(&self) -> bool { self.cfg.mode == "local" && self.users.lock().unwrap().is_empty() }
 
-    /// The one ready-made account on a fresh install (see server/lib/seed.js); only the salt and hash are kept.
+    /// The one ready-made account on a fresh install; only the salt and hash are kept.
     pub fn seed_demo(&self) -> bool {
         if self.cfg.mode != "local" || !self.cfg.seed_demo || !self.users.lock().unwrap().is_empty() { return false; }
         self.users.lock().unwrap().insert("testdemo".into(), json!({ "name": "Test and demo", "role": "admin", "salt": "5awhHITWwCGXY3A9rHRPcw",

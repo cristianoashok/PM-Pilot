@@ -233,15 +233,6 @@ async function p125Detect(src,maxSide){ const W=src.width, H=src.height, sc=Math
     boxes.push({x:Math.max(0,(x0-d)*fx),y:Math.max(0,(y0-d)*fy),w:Math.min(W,(x1+d+1)*fx)-Math.max(0,(x0-d)*fx),h:Math.min(H,(y1+d+1)*fy)-Math.max(0,(y0-d)*fy),score:sum/cnt}); }
   return boxes; }
 /* read one region: CTC greedy decode, with the mean confidence of the kept characters */
-async function p125Recognize(src,b){ const h=48, w=Math.max(16,Math.min(1600,Math.round(48*b.w/Math.max(1,b.h)))); const t=p125Tensor(src,b.x,b.y,b.w,b.h,w,h,"rec");
-  const o=await P125_OCR.rec.run({[P125_OCR.rec.inputNames[0]]:t}), out=o[P125_OCR.rec.outputNames[0]], T=out.dims[1], C=out.dims[2], d=out.data, D=P125_OCR.dict; let s="", last=0, cs=0, cn=0;
-  const ch=[];
-  for(let i=0;i<T;i++){ let mi=0, mv=-1; for(let c=0;c<C;c++){ const v=d[i*C+c]; if(v>mv){ mv=v; mi=c; } } if(mi!==0&&mi!==last){ ch.push({c:D[mi-1]||"",t:i}); cs+=mv; cn++; } last=mi; }
-  /* the model often drops the space between English words: put one back where the gap between two letters is clearly wider than between letters of a word */
-  const gaps=[]; for(let i=1;i<ch.length;i++) if(ch[i].c!==" "&&ch[i-1].c!==" ") gaps.push(ch[i].t-ch[i-1].t); const med=gaps.length?gaps.slice().sort((a,b)=>a-b)[Math.floor(gaps.length/2)]:0;
-  for(let i=0;i<ch.length;i++){ if(i&&med&&ch[i].c!==" "&&ch[i-1].c!==" "&&ch[i].t-ch[i-1].t>=Math.max(med+1.5,med*1.65)+(/[mwMWOQDGHNU@%]/.test(ch[i-1].c)?med*1.1:0)+(/[mwMW]/.test(ch[i].c)?med*0.6:0)&&/[A-Za-z0-9)\]”"’.,:;]/.test(ch[i-1].c)&&/[A-Za-z0-9(“"‘]/.test(ch[i].c)) s+=" "; s+=ch[i].c; }
-  s=s.replace(/([a-z])([,;])([A-Za-z])/g,"$1$2 $3").replace(/([a-z]{2})\.([A-Z][a-z])/g,"$1. $2");
-  return {text:s.replace(/\s+/g," ").trim(),conf:cn?cs/cn:0}; }
 /* many regions at once: same height, padded to the widest in the batch (much faster than one by one) */
 async function p125RecognizeBatch(src,boxes,onStep){ const out=new Array(boxes.length), idx=boxes.map((b,i)=>i).sort((a,b)=>(boxes[a].w/boxes[a].h)-(boxes[b].w/boxes[b].h)); const N=12;
   for(let s=0;s<idx.length;s+=N){ const part=idx.slice(s,s+N), ws=part.map(i=>Math.max(16,Math.min(1600,Math.round(48*boxes[i].w/Math.max(1,boxes[i].h))))), W=Math.max(...ws), H=48, n=part.length, f=new Float32Array(n*3*H*W);
@@ -417,7 +408,6 @@ function p125UploadHints(){ document.querySelectorAll('#pjFile, input[type=file]
    Select words on the page and use them for a field: the gap is filled from the document, with the page as its source. */
 const P125_FILL=[["Project","Project name"],["Organization","Organization"],["Objective","Objective"],["Sponsor","Sponsor"],["project_start","Start date"],["project_end","End date"]];
 P125.doc={open:null};
-function p125DocWanted(){ try{ const v=localStorage.getItem("pmp_p125_doc"); if(v==="1") return true; if(v==="0") return false; }catch(e){} return innerWidth>=1180; }
 function p125DocToggle(on){ try{ localStorage.setItem("pmp_p125_doc",on?"1":"0"); }catch(e){} if(on) p125DocOpen(); else p125DocClose(); }
 function p125DocClose(){ document.getElementById("p125Doc")?.remove(); document.getElementById("suWin")?.classList.remove("p125split"); P125.doc.open=null; const b=document.getElementById("p125DocBtn"); if(b){ b.setAttribute("aria-pressed","false"); b.textContent="Show the document"; } }
 async function p125DocOpen(){ const S=pjUp, win=document.getElementById("suWin"); if(!S||S.stage!=="review"||!win) return; const key=(S.filename||"")+"|"+String(S.text||"").length;
@@ -461,10 +451,6 @@ function p125FillField(k,text,page){ const S=pjUp; if(!S||!S.draft) return; let 
   try{ actLog("filled a field from the document",(P125_FILL.find(x=>x[0]===k)||[,k])[1]+(page?" (page "+page+")":""),"setup"); }catch(e){}
   try{ v2Toast&&v2Toast((P125_FILL.find(x=>x[0]===k)||[,k])[1]+" filled from the document."); }catch(e){} }
 /* a field → its words on the page */
-function p125Locate(val){ const box=document.getElementById("p125Pages"); if(!box) return; box.querySelectorAll(".p125hit").forEach(x=>x.classList.remove("p125hit")); const v=tbN(val); if(v.length<2) return;
-  const spans=[...box.querySelectorAll(".p125tl span")]; let first=null;
-  const head=tbN(String(val).slice(0,60)); spans.forEach(sp=>{ const s=tbN(sp.textContent); if(s.length<2) return; if((s.length>=3&&v.includes(s)&&(s.length>=6||s===v))||s.includes(head)){ sp.classList.add("p125hit"); if(!first) first=sp; } });
-  if(first){ const hits=box.querySelectorAll(".p125hit"); if(hits.length>40) hits.forEach((h,i)=>{ if(i>=40) h.classList.remove("p125hit"); }); first.scrollIntoView({block:"center",behavior:"smooth"}); } }
 /* the review screen gets the toggle, the focus hook and the scan warnings */
 function p125DocHook(){ const S=pjUp, ev=document.querySelector("#suBody .surev"); if(!S||S.stage!=="review"||!ev){ if(!(S&&S.stage==="review")) p125DocClose(); return; }
   /* scanned text the recognition wasn't sure about is never taken as read */
@@ -538,7 +524,6 @@ function p125Split(sec){ const title=String(sec.title||"").replace(/\s*:\s*$/,""
 const p125StripNum=t=>String(t||"").replace(/^\s*(?:section|part|article|chapter)\s+[\dIVX]+[.:)]?\s*/i,"").replace(/^\s*\d+(?:\.\d+)*[.)]?\s+(?=\S)/,"").replace(/^\s*[A-Z][.)]\s+(?=\S)/,"").replace(/\s*:\s*$/,"").trim();
 /* tag the builders' output with the part it belongs to */
 const p125Tag=(x,part,o)=>{ const a=Array.isArray(x)?x:[x]; const f=a.find(b=>b&&typeof b==="object"); if(f) f.__p125=Object.assign({part},o||{}); return x; };
-const P125_BUILD={chtOv:1,chtGovT:9,chtMsT:7,chtBudT:8,chtScope:5,chtDelT:6,chtTeamT:9,chtRules:14,chtSign:13};
 P125.tagging=false;
 const p125W=(f,part)=>function(){ const r=f.apply(this,arguments); return P125.tagging?p125Tag(r,part):r; };
 chtOv=p125W(chtOv,1); chtGovT=p125W(chtGovT,9); chtMsT=p125W(chtMsT,7); chtBudT=p125W(chtBudT,8); chtScope=p125W(chtScope,5); chtDelT=p125W(chtDelT,6); chtTeamT=p125W(chtTeamT,9); chtRules=p125W(chtRules,14); chtSign=p125W(chtSign,13);

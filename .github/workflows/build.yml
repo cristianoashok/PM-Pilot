@@ -68,8 +68,14 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with: { name: pm-pilot-windows, path: out/* }
+      # A release made on GitHub's Releases page (Draft a new release, with a new tag) gets the files added to it;
+      # a tag pushed without a release gets a new release.
       - name: Publish the release (tag builds only)
         if: github.ref_type == 'tag'
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem out/*).FullName --title "PM Pilot $env:PMP_VERSION" --generate-notes
+        run: |
+          $files = (Get-ChildItem out/*).FullName
+          gh release view $env:GITHUB_REF_NAME 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:GITHUB_REF_NAME $files --clobber }
+          else { gh release create $env:GITHUB_REF_NAME $files --title "PM Pilot $env:PMP_VERSION" --generate-notes }

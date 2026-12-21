@@ -1,0 +1,7 @@
+# Line endings are LF everywhere, also in a Windows checkout (the release build runs on Windows).
+* text=auto eol=lf
+# The app's pages carry fingerprints (hashes) of their own inline scripts in their Content Security Policy. A changed line
+# ending changes a script, the browser then refuses to run it and the page stays blank. These files are kept byte for byte.
+app/** -text
+shim/** -text
+server-rs/pages/** -text

@@ -49,3 +49,11 @@ test('the raw-HTML check passes (no new unreviewed innerHTML / insertAdjacentHTM
   const src = process.env.PMP_SRC || '/home/claude/v2/tools'; const r = cp.spawnSync('node', [path.join(src, 'check_html_sinks.js')], { encoding: 'utf8' });
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
 });
+
+test('a Windows checkout keeps the app files byte for byte, so their script hashes still match', () => {
+  const ga = fs.readFileSync(path.join(__dirname, '..', '.gitattributes'), 'utf8');
+  for (const d of ['app/**', 'shim/**', 'server-rs/pages/**']) assert.match(ga, new RegExp('^' + d.replace(/[*]/g, '\\*') + ' -text$', 'm'), d + ' is not converted');
+  assert.ok(ga.indexOf('* text=auto') < ga.indexOf('app/** -text'), 'the general rule comes first, so the app rule wins');
+  const r = cp.spawnSync('git', ['check-attr', 'text', 'app/index.html', 'app/login.html', 'shim/door.js'], { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+  if (r.status === 0) for (const l of r.stdout.trim().split('\n')) assert.match(l, /: text: unset$/, l);
+});

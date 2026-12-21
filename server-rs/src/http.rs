@@ -37,6 +37,8 @@ pub struct App {
     /// events from the browser per person in the last minute: (count, start in ms)
     pub audit_rate: std::sync::Mutex<std::collections::HashMap<String, (u32, i64)>>,
     pub http: reqwest::Client,
+    /// company sign-in, when AUTH_MODE=oidc
+    pub oidc: Option<crate::oidc::Oidc>,
 }
 
 const ROLE_LABELS: [(&str, &str); 3] = [("admin", "Admin"), ("pm", "Project manager"), ("management", "Management (view only)")];
@@ -240,10 +242,45 @@ async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, 
     let cfg = &app.cfg;
     let auth = &app.auth;
     let post = method == Method::POST;
-    if cfg.mode != "local" { return Err(Fail::new(501, "Company sign-in is not in the Rust server yet (stage 7). Use the Node server.")); }
+    let local = cfg.mode == "local";
+    let cookie_header = h.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).collect::<Vec<_>>().join("; ");
+    const GENERIC: &str = "Something went wrong on the server";
 
     // ---- sign-in routes (no session needed) ----
-    if p == "/auth/setup" && post {
+    if let (Some(oidc), "/auth/login") = (&app.oidc, p) {
+        let sp = query_param(query, "silent");
+        let silent = sp.as_deref() == Some("1") || (crate::auth::cookie_value(&cookie_header, "pmp_sso") == "1" && sp.as_deref() != Some("0"));
+        let (url, pending) = oidc.login_url(cfg, &app.http, auth, silent).await.map_err(|e| if e.status == 0 { Fail::new(500, GENERIC) } else { e })?;
+        return Ok(send(cfg, 302, Body2::Empty, vec![("location", url), ("set-cookie", auth.cookie(&pending, false, Some("pmp_oidc"), Some(600)))]));
+    }
+    if let (Some(oidc), "/auth/callback") = (&app.oidc, p) {
+        let clear = auth.cookie("", true, Some("pmp_oidc"), None);
+        let pend_raw = crate::auth::cookie_value(&cookie_header, "pmp_oidc");
+        if let Some(err) = query_param(query, "error").filter(|e| !e.is_empty()) {
+            let pend = auth.unsigned(&pend_raw);
+            let silent = pend.as_ref().and_then(|p| p.get("silent")).map(truthy).unwrap_or(false);
+            if silent && matches!(err.as_str(), "login_required" | "interaction_required" | "consent_required" | "account_selection_required") {
+                return Ok(send(cfg, 302, Body2::Empty, vec![("location", "/auth/login?silent=0".into()), ("set-cookie", clear)]));
+            }
+            return Ok(send(cfg, 400, Body2::Html(no_access("", &format!("The identity provider returned: {err}"))), vec![("set-cookie", clear)]));
+        }
+        let code = query_param(query, "code").unwrap_or_else(|| "null".into());
+        let state = query_param(query, "state");
+        let (who, _) = match oidc.callback(cfg, &app.http, auth, &code, state.as_deref(), &pend_raw).await {
+            Ok(w) => w,
+            Err(e) => {
+                app.audit.append(Event { action: "auth.login_failed", kind: "auth", ok: false, detail: &format!("sign-in: {}", e.message), ip, ..Default::default() });
+                return Err(if e.status == 0 { Fail::new(500, GENERIC) } else { Fail::new(e.status, &e.message) });
+            }
+        };
+        if who.role == "none" {
+            log(app, ip, Some(&who), None, "auth.login_refused", "auth", false, "no role for this person");
+            return Ok(send(cfg, 403, Body2::Html(no_access(&who.name, "")), vec![("set-cookie", clear)]));
+        }
+        log(app, ip, Some(&who), None, "auth.login", "auth", true, "company sign-in");
+        return Ok(send(cfg, 302, Body2::Empty, vec![("location", "/".into()), ("set-cookie", clear), ("set-cookie", auth.cookie(&auth.sign_user(&who), false, None, None)), ("set-cookie", auth.cookie("1", false, Some("pmp_sso"), Some(30 * 86400)))]));
+    }
+    if p == "/auth/setup" && post && local {
         if !same_origin(cfg, h) { return Err(Fail::new(403, "Bad origin")); }
         if !auth.needs_setup() { return Err(Fail::new(403, "Already set up")); }
         let b = read_json(body, 12_000_000)?;
@@ -255,7 +292,7 @@ async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, 
         pl.insert("role".into(), json!("admin"));
         return Ok(send(cfg, 200, Body2::Json(json!({ "ok": true })), vec![("set-cookie", auth.cookie(&auth.sign(pl, None), false, None, None))]));
     }
-    if p == "/auth/login" && post {
+    if p == "/auth/login" && post && local {
         if !same_origin(cfg, h) { return Err(Fail::new(403, "Bad origin")); }
         let b = read_json(body, 12_000_000)?;
         let who = match auth.login(b.get("email"), b.get("password")) {
@@ -266,7 +303,6 @@ async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, 
         log(app, ip, Some(&who), None, "auth.login", "auth", true, "");
         return Ok(send(cfg, 200, Body2::Json(json!({ "ok": true })), vec![("set-cookie", auth.cookie(&auth.sign_user(&who), false, None, None))]));
     }
-    let cookie_header = h.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).collect::<Vec<_>>().join("; ");
     if p == "/auth/logout" {
         if let Some(lu) = auth.user_from_cookie_header(&cookie_header) { log(app, ip, Some(&lu), None, "auth.logout", "auth", true, ""); }
         return Ok(send(cfg, 302, Body2::Empty, vec![("location", "/".into()), ("set-cookie", auth.cookie("", true, None, None)), ("set-cookie", auth.cookie("", true, Some("pmp_sso"), None))]));
@@ -300,7 +336,7 @@ async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, 
             app.audit.append(Event { user: &user.sub, role: &user.role, action: "access.members", kind: "access", project: &pid, target: &target, detail: &detail, ok: true, ip });
             return Ok(send(cfg, 200, Body2::Json(access_view(app, &user)), vec![]));
         }
-        if api == "users" && Auth::is_admin(&user) {
+        if api == "users" && Auth::is_admin(&user) && local {
             if method == Method::GET { return Ok(send(cfg, 200, Body2::Json(json!({ "users": auth.list() })), vec![])); }
             let b = read_json(body, 12_000_000)?;
             let action = b.get("action").and_then(|v| v.as_str()).unwrap_or("");
@@ -334,6 +370,7 @@ async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, 
     // ---- the app ----
     let user = match user {
         Some(u) if Auth::can_read(&u) => u,
+        _ if !local => return Ok(send(cfg, 302, Body2::Empty, vec![("location", "/auth/login".into())])),
         Some(u) => return Ok(send(cfg, 403, Body2::Html(no_access(&u.name, "")), vec![])),
         None => {
         if auth.needs_setup() { return Ok(send(cfg, 200, Body2::Html(PAGE_SETUP.into()), vec![])); }
@@ -353,7 +390,7 @@ async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, 
         let page = match html.to_ascii_lowercase().find("<script") { Some(i) => format!("{}{}{}", &html[..i], tag, &html[i..]), None => format!("{html}{tag}") };
         return Ok(send(cfg, 200, Body2::Html(page), vec![]));
     }
-    if p == "/users" && Auth::is_admin(&user) { return Ok(send(cfg, 200, Body2::Html(PAGE_USERS.into()), vec![])); }
+    if p == "/users" && Auth::is_admin(&user) && local { return Ok(send(cfg, 200, Body2::Html(PAGE_USERS.into()), vec![])); }
     if p == "/audit" && Auth::is_admin(&user) { return Ok(send(cfg, 200, Body2::Html(PAGE_AUDIT.into()), vec![])); }
     match app_file(&cfg.app_dir, p) {
         Some(f) => {

@@ -13,6 +13,7 @@ pub mod config;
 pub mod csp;
 pub mod http;
 pub mod jira;
+pub mod oidc;
 pub mod js;
 pub mod store;
 
@@ -36,7 +37,8 @@ pub fn app(cfg: config::Config) -> axum::Router {
             if let Some(f) = first { access.adopt_existing(&store, &ids, &f); }
         }
     }
-    let state = Arc::new(http::App { cfg, auth, audit, store, access, approvals: approvals::Approvals::new(), audit_rate: Default::default(), http: reqwest::Client::builder().no_proxy().build().unwrap_or_default() });
+    let cfg_mode = cfg.mode.clone();
+    let state = Arc::new(http::App { cfg, auth, audit, store, access, approvals: approvals::Approvals::new(), audit_rate: Default::default(), http: reqwest::Client::builder().no_proxy().build().unwrap_or_default(), oidc: (cfg_mode == "oidc").then(oidc::Oidc::new) });
     axum::Router::new().fallback(http::handle).with_state(state)
 }
 

@@ -39,6 +39,7 @@ async fn main() {
     }
     let root = env.get("PMP_ROOT").map(PathBuf::from).unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
     let mut cfg = pmp_server::config::Config::from_env(&env, root);
+    if let Err(e) = cfg.check() { eprintln!("{e}"); std::process::exit(1); }
     let addr = format!("{}:{}", cfg.host, if desktop { 0 } else { cfg.port });
     let listener = match tokio::net::TcpListener::bind(&addr).await {
         Ok(l) => l,

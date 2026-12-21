@@ -1,10 +1,11 @@
 'use strict';
 /* The Rust server (server-rs) must answer like the Node server (server/). Each check below runs the same requests
    against both, each with its own empty data folder, and compares status, body and the headers that matter.
-   Covered (Tauri plan stages 2 to 6): pages and headers, first-account setup, sign in and out, wrong
+   Covered (Tauri plan stages 2 to 7): pages and headers, first-account setup, sign in and out, wrong
    passwords and the 15-minute pause, People (add, role, password, remove, keep one Admin), the app page and its
    Content Security Policy, files, accounts and sessions shared between the servers, documents and access, approvals,
-   AI, Jira, Confluence and Asana calls (what is sent upstream too), browser events and reading the audit log.
+   AI, Jira, Confluence and Asana calls (what is sent upstream too), browser events and reading the audit log,
+   and company sign-in (OIDC) against a mock identity provider.
    Skipped when the Rust server has not been built (cargo build --release in server-rs). */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -410,4 +411,113 @@ test('Rust server answers like the Node server: approvals, AI, Jira, Confluence,
     assert.deepStrictEqual([st['ai: text'], st['ai: rate limited'], st['approved edit'], st['the same token twice'], st['create 2'], st['create 3 (only two approved)'], st['page update'], st['asana project (board)'], st['Jira refuses the sign-in'], st['log: csv']], [200, 429, 200, 403, 200, 403, 200, 200, 502, 200]);
     assert.deepStrictEqual(node.find(x => x[0] === 'events allowed per minute')[1], [240, 429]);
   } finally { await ai.close(); await jr.close(); await as.close(); }
+});
+
+/* Stage 7: company sign-in (OIDC). Both servers run as team servers (not desktop mode) against the same mock identity
+   provider; the sign-in addresses, cookies, pages, errors, audit lines and what is sent to the provider are compared. */
+const net = require('net');
+const freePort = () => new Promise(ok => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
+async function startTeam(kind, extra) {
+  const port = await freePort(), dir = tmp(), cwd = tmp();
+  const env = Object.assign({}, process.env, { PORT: String(port), BASE_URL: 'http://127.0.0.1:' + port, DATA_DIR: dir, PMP_ROOT: ROOT, PMP_NO_SEED: '1', NO_PROXY: '127.0.0.1,localhost' }, extra);
+  const p = kind === 'node' ? spawn(process.execPath, [path.join(ROOT, 'server', 'index.js')], { env, cwd }) : spawn(RUST, [], { env, cwd });
+  let err = ''; p.stderr.on('data', d => { err += d; });
+  const exited = new Promise(r => p.on('exit', code => r(code)));
+  for (let i = 0; i < 100; i++) {
+    const done = await Promise.race([exited.then(c => ({ c })), new Promise(r => setTimeout(r, 100))]); if (done) return { exited: done.c, err };
+    try { if ((await fetch('http://127.0.0.1:' + port + '/healthz')).ok) break; } catch (e) { /* not yet */ }
+  }
+  return { url: 'http://127.0.0.1:' + port, dir, stop: () => { p.kill('SIGTERM'); return exited; } };
+}
+async function mockIdp() {
+  const jose = require('jose');
+  const good = await jose.generateKeyPair('RS256'), other = await jose.generateKeyPair('RS256');
+  const jwk = await jose.exportJWK(good.publicKey); jwk.kid = 'k1'; jwk.alg = 'RS256'; jwk.use = 'sig';
+  const idp = { next: null, calls: [], tokenStatus: 200, opt: {} };
+  idp.token = async claims => { const o = idp.opt; let j = new jose.SignJWT(claims).setProtectedHeader({ alg: 'RS256', kid: 'k1' }).setIssuer(o.iss || idp.issuer).setAudience(o.aud || 'cid').setIssuedAt();
+    j = j.setExpirationTime(o.expired ? Math.floor(Date.now() / 1000) - 60 : '5m'); return j.sign(o.badKey ? other.privateKey : good.privateKey); };
+  idp.server = http.createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => {
+    idp.calls.push(q.method + ' ' + q.url + (b ? ' ' + b : ''));
+    const send = (o, st) => { r.writeHead(st || 200, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+    if (q.url.startsWith('/.well-known')) return send({ issuer: idp.issuer, authorization_endpoint: idp.issuer + '/authorize?tenant=a+b&prompt=login', token_endpoint: idp.issuer + '/token', jwks_uri: idp.issuer + '/jwks' });
+    if (q.url === '/jwks') return send({ keys: [jwk] });
+    if (q.url === '/token') return idp.tokenStatus !== 200 ? send({ error: 'invalid_grant' }, idp.tokenStatus) : send({ id_token: await idp.token(idp.next), access_token: 'a' });
+    send({}, 404); }); });
+  await new Promise(r => idp.server.listen(0, '127.0.0.1', r)); idp.issuer = 'http://127.0.0.1:' + idp.server.address().port; return idp;
+}
+
+test('Rust server answers like the Node server: company sign-in (OIDC)', { skip: !have && 'build server-rs first' }, async () => {
+  const idp = await mockIdp();
+  const env = { AUTH_MODE: 'oidc', OIDC_ISSUER: idp.issuer + '/', OIDC_CLIENT_ID: 'cid', OIDC_CLIENT_SECRET: 's e/cret', OIDC_SCOPE: 'openid email', OIDC_ADMIN_VALUES: 'Admin, boss', OIDC_PM_VALUES: 'pm', OIDC_MANAGEMENT_VALUES: 'management' };
+  const hide = t => String(t).replace(/127\.0\.0\.1(:|%3A)\d+/g, 'HOST').replace(/(state|nonce|code_challenge|code_verifier)=[A-Za-z0-9_-]+/g, '$1=<r>');
+  const flow = async s => {
+    idp.calls.length = 0; idp.tokenStatus = 200; idp.opt = {};
+    const out = [];
+    const raw = (p, cookie, method) => fetch(s.url + p, { redirect: 'manual', method: method || 'GET', headers: cookie ? { cookie } : {} });
+    const cookiesOf = r => r.headers.getSetCookie();
+    const rec = async (name, r) => { const text = await r.text(); let body; try { body = JSON.parse(text); } catch (e) { body = text.replace(/127\.0\.0\.1:\d+/g, 'HOST'); }
+      out.push([name, { status: r.status, location: hide(r.headers.get('location') || ''), type: r.headers.get('content-type'), csp: r.headers.get('content-security-policy'), cookies: cookiesOf(r).map(c => c.replace(/=[^;]+;/, '=<v>;')), body }]); return r; };
+    const signIn = async (name, claims, o) => {
+      o = o || {}; const login = await rec(name + ': login', await raw('/auth/login' + (o.q || ''), o.cookie));
+      const u = new URL(login.headers.get('location')), pend = cookiesOf(login).find(c => c.startsWith('pmp_oidc=')).split(';')[0];
+      idp.next = Object.assign({ nonce: u.searchParams.get('nonce') }, claims); if (o.nonce !== undefined) { if (o.nonce === null) delete idp.next.nonce; else idp.next.nonce = o.nonce; }
+      const cb = await rec(name + ': callback', await raw('/auth/callback?code=abc' + (o.noState ? '' : '&state=' + (o.state || u.searchParams.get('state'))) + (o.error ? '&error=' + o.error : ''), o.noPending ? '' : (o.pending || pend)));
+      const sess = cookiesOf(cb).find(c => c.startsWith('pmp_session=')); return { u, pend, cb, session: sess ? sess.split(';')[0] : '' };
+    };
+    await rec('app before sign-in', await raw('/'));
+    await rec('api before sign-in', await raw('/api/me'));
+    await rec('no first-account setup in company mode', await raw('/auth/setup', '', 'POST'));
+    const mgr = await signIn('management', { email: ' Boss@X.org ', email_verified: true, name: 'Bo', roles: ['management'] });
+    await rec('me (management)', await raw('/api/me', mgr.session));
+    const adm = await signIn('admin by a scalar claim, any case', { email: 'ann@x.org', email_verified: 'true', roles: 'BOSS' });
+    await rec('me (admin, no name: the email)', await raw('/api/me', adm.session));
+    await rec('no People page in company mode', await raw('/users', adm.session));
+    await rec('no People API in company mode', await raw('/api/users', adm.session));
+    await rec('access view lists nobody', await raw('/api/access', adm.session));
+    await rec('audit page', await raw('/audit', adm.session));
+    const pm = await signIn('pm', { email: 'pat@x.org', email_verified: true, name: 'Pat', roles: ['intern', 'PM'] });
+    await rec('app page', await raw('/', pm.session));
+    await signIn('no role', { email: 'rando@x.org', email_verified: true, name: 'R <b>', roles: ['intern'] });
+    await signIn('no roles claim', { email: 'r2@x.org', email_verified: true });
+    await signIn('wrong nonce', { email: 'a@x.org', email_verified: true, roles: ['pm'] }, { nonce: 'not-ours' });
+    await signIn('no nonce', { email: 'a@x.org', email_verified: true, roles: ['pm'] }, { nonce: null });
+    await signIn('email not verified', { email: 'a@x.org', email_verified: false, roles: ['pm'] });
+    await signIn('email_verified missing', { email: 'a@x.org', roles: ['pm'] });
+    await signIn('no email', { email_verified: true, roles: ['pm'] });
+    await signIn('someone else\'s state', { email: 'a@x.org', email_verified: true, roles: ['pm'] }, { state: 'nope' });
+    await signIn('no state', { email: 'a@x.org', email_verified: true, roles: ['pm'] }, { noState: true });
+    await signIn('no sign-in cookie', { email: 'a@x.org', email_verified: true, roles: ['pm'] }, { noPending: true });
+    await signIn('a session is not a sign-in state', { email: 'a@x.org', email_verified: true, roles: ['pm'] }, { pending: 'pmp_oidc=' + pm.session.split('=')[1] });
+    await rec('a sign-in state is not a session', await raw('/api/me', 'pmp_session=' + mgr.pend.split('=')[1]));
+    idp.opt = { badKey: true }; await signIn('signed by another key', { email: 'a@x.org', email_verified: true, roles: ['pm'] });
+    idp.opt = { aud: 'other' }; await signIn('for another client', { email: 'a@x.org', email_verified: true, roles: ['pm'] });
+    idp.opt = { iss: 'https://evil.example' }; await signIn('from another issuer', { email: 'a@x.org', email_verified: true, roles: ['pm'] });
+    idp.opt = { expired: true }; await signIn('expired token', { email: 'a@x.org', email_verified: true, roles: ['pm'] });
+    idp.opt = {}; idp.tokenStatus = 400; await signIn('provider refuses the code', { email: 'a@x.org', email_verified: true, roles: ['pm'] }); idp.tokenStatus = 200;
+    /* silent sign-in once a person has signed in before */
+    await signIn('silent sign-in tried', { email: 'pat@x.org', email_verified: true, roles: ['pm'] }, { cookie: 'pmp_sso=1', error: 'login_required' });
+    await signIn('silent sign-in, other error', { email: 'pat@x.org', email_verified: true, roles: ['pm'] }, { cookie: 'pmp_sso=1', error: 'access_denied' });
+    await signIn('interactive, login_required', { email: 'pat@x.org', email_verified: true, roles: ['pm'] }, { error: 'login_required' });
+    await signIn('silent=0 even with the cookie', { email: 'pat@x.org', email_verified: true, roles: ['pm'] }, { cookie: 'pmp_sso=1', q: '?silent=0' });
+    await signIn('silent=1 asked for', { email: 'pat@x.org', email_verified: true, roles: ['pm'] }, { q: '?silent=1' });
+    await rec('sign out', await raw('/auth/logout', pm.session));
+    out.push(['sent to the provider', idp.calls.map(hide)]);
+    out.push(['audit log', fs.readFileSync(path.join(s.dir, 'audit.log'), 'utf8').split('\n').filter(Boolean).map(l => { const x = JSON.parse(l); delete x.at; delete x.h; return x; })]);
+    return out;
+  };
+  try {
+    const a = await startTeam('node', env); let node; try { node = await flow(a); } finally { await a.stop(); }
+    const b = await startTeam('rust', env); let rust; try { rust = await flow(b); } finally { await b.stop(); }
+    assert.strictEqual(rust.length, node.length);
+    node.forEach(([name, x], i) => assert.deepStrictEqual(rust[i][1], x, 'differs at: ' + name));
+    const st = Object.fromEntries(node.map(([k, v]) => [k, v.status]));
+    assert.deepStrictEqual([st['management: callback'], st['me (management)'], st['no role: callback'], st['wrong nonce: callback'], st['email not verified: callback'], st['signed by another key: callback'], st['silent sign-in tried: callback']], [302, 200, 403, 401, 403, 401, 302]);
+    /* settings the Node server refuses to start with, the Rust server refuses too */
+    for (const bad of [{ AUTH_MODE: 'ldap' }, { AUTH_MODE: 'oidc' }]) {
+      const [n, r] = [await startTeam('node', bad), await startTeam('rust', bad)];
+      assert.ok(n.exited && r.exited, 'both stop: ' + JSON.stringify(bad));
+      const msg = bad.AUTH_MODE === 'ldap' ? 'AUTH_MODE must be "local" or "oidc"' : 'OIDC needs OIDC_ISSUER and OIDC_CLIENT_ID';
+      assert.ok(n.err.includes(msg) && r.err.includes(msg), msg);
+    }
+  } finally { idp.server.close(); }
 });

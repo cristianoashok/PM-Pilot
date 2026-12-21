@@ -28,7 +28,25 @@ pub struct Config {
     pub jira_on: bool,
     pub asana_on: bool,
     pub seed_demo: bool,
+    pub oidc: OidcConfig,
 }
+
+/// Company sign-in settings (OIDC_*), the same names and defaults as the Node server
+#[derive(Clone, Debug, Default)]
+pub struct OidcConfig {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+    pub scope: String,
+    pub role_claim: String,
+    pub require_email_verified: bool,
+    pub admin_values: Vec<String>,
+    pub pm_values: Vec<String>,
+    pub management_values: Vec<String>,
+}
+
+/// "a, b,,c" -> ["a", "b", "c"]
+fn list(s: &str) -> Vec<String> { s.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect() }
 
 fn num(env: &HashMap<String, String>, k: &str) -> Option<f64> {
     env.get(k).and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| *n != 0.0 && n.is_finite())
@@ -66,7 +84,24 @@ impl Config {
             jira_on: !env.get("JIRA_SITE").map(|s| s.is_empty()).unwrap_or(true) && !env.get("JIRA_API_TOKEN").map(|s| s.is_empty()).unwrap_or(true),
             asana_on: !env.get("ASANA_TOKEN").map(|s| s.is_empty()).unwrap_or(true),
             seed_demo: env.get("PMP_NO_SEED").map(|v| v != "1").unwrap_or(true),
+            oidc: {
+                let g = |k: &str, d: &str| env.get(k).filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| d.to_string());
+                OidcConfig {
+                    issuer: g("OIDC_ISSUER", ""), client_id: g("OIDC_CLIENT_ID", ""), client_secret: g("OIDC_CLIENT_SECRET", ""),
+                    scope: g("OIDC_SCOPE", "openid profile email"), role_claim: g("OIDC_ROLE_CLAIM", "roles"),
+                    require_email_verified: env.get("OIDC_REQUIRE_EMAIL_VERIFIED").map(|v| v != "0").unwrap_or(true),
+                    admin_values: list(&g("OIDC_ADMIN_VALUES", "admin,pm-admin")), pm_values: list(&g("OIDC_PM_VALUES", "pm,project-manager")),
+                    management_values: list(&g("OIDC_MANAGEMENT_VALUES", "management")),
+                }
+            },
         }
+    }
+
+    /// The checks server/index.js makes before it starts: Err is the message it stops with.
+    pub fn check(&self) -> Result<(), String> {
+        if self.mode != "local" && self.mode != "oidc" { return Err("AUTH_MODE must be \"local\" or \"oidc\"".into()); }
+        if self.mode == "oidc" && (self.oidc.issuer.is_empty() || self.oidc.client_id.is_empty()) { return Err("OIDC needs OIDC_ISSUER and OIDC_CLIENT_ID".into()); }
+        Ok(())
     }
 
     pub fn session_hours_now(&self) -> f64 {

@@ -48,6 +48,12 @@ pub fn hash(pw: &str, salt: &str) -> String {
     B64URL.encode(out)
 }
 
+/// One cookie's value from the Cookie header ('' when it is not there)
+pub fn cookie_value(header: &str, name: &str) -> String {
+    let pre = format!("{name}=");
+    header.split(';').map(|s| s.trim_start()).find(|x| x.starts_with(&pre)).map(|c| c[pre.len()..].to_string()).unwrap_or_default()
+}
+
 /// JavaScript's String(value), for the few places the Node code turns any request value into text.
 pub fn js_text(v: Option<&Value>) -> String {
     match v {
@@ -133,6 +139,16 @@ impl Auth {
         format!("{body}.{}", B64URL.encode(m.finalize().into_bytes()))
     }
 
+    /// a short-lived signed value (the sign-in state, so nothing waits in server memory)
+    pub fn signed(&self, payload: Map<String, Value>, minutes: f64) -> String {
+        let mut p = payload;
+        p.insert("__s".into(), json!(1));
+        self.sign(p, Some(minutes / 60.0))
+    }
+    pub fn unsigned(&self, tok: &str) -> Option<Map<String, Value>> {
+        self.verify_raw(tok).filter(|p| p.get("__s").map(crate::js::truthy).unwrap_or(false))
+    }
+
     pub fn sign_user(&self, u: &User) -> String {
         let mut p = Map::new();
         p.insert("sub".into(), json!(u.sub));
@@ -179,9 +195,8 @@ impl Auth {
     }
 
     pub fn user_from_cookie_header(&self, header: &str) -> Option<User> {
-        let c = header.split(';').map(|s| s.trim_start()).find(|x| x.starts_with("pmp_session="))?;
-        let v = &c["pmp_session=".len()..];
-        if v.is_empty() { None } else { self.verify(v) }
+        let v = cookie_value(header, "pmp_session");
+        if v.is_empty() { None } else { self.verify(&v) }
     }
 
     // ---- roles ----

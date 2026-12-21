@@ -25,6 +25,6 @@
   "homepage": "https://github.com/cristianoashok/pm-pilot#readme",
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
-    "jose": "5.10.0"
+    "jose": "6.3.1"
   }
 }

@@ -18,6 +18,8 @@ pub struct Config {
     pub oidc_session_minutes: f64,
     pub connect_src: String,
     pub anthropic_key: String,
+    pub jira_on: bool,
+    pub asana_on: bool,
     pub seed_demo: bool,
 }
 
@@ -47,6 +49,8 @@ impl Config {
             oidc_session_minutes: num(env, "OIDC_SESSION_MINUTES").unwrap_or(60.0),
             connect_src: env.get("PMP_CONNECT_SRC").cloned().unwrap_or_default(),
             anthropic_key: env.get("ANTHROPIC_API_KEY").cloned().unwrap_or_default(),
+            jira_on: !env.get("JIRA_SITE").map(|s| s.is_empty()).unwrap_or(true) && !env.get("JIRA_API_TOKEN").map(|s| s.is_empty()).unwrap_or(true),
+            asana_on: !env.get("ASANA_TOKEN").map(|s| s.is_empty()).unwrap_or(true),
             seed_demo: env.get("PMP_NO_SEED").map(|v| v != "1").unwrap_or(true),
         }
     }

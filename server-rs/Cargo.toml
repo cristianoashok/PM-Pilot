@@ -24,6 +24,7 @@ sha2 = "0.10"
 base64 = "0.22"
 rand = "0.8"
 subtle = "2"
+rusqlite = { version = "0.32", features = ["bundled"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [profile.release]

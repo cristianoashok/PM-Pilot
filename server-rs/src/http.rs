@@ -13,19 +13,119 @@ use axum::response::Response;
 use serde_json::{json, Map, Value};
 
 use crate::audit::{Audit, Event};
+use crate::access::{self, Access, Kind};
 use crate::auth::{js_text_or_empty, Auth, User};
+use crate::store::Store;
 use crate::config::Config;
 use crate::csp;
 
 /// An answer that is an error: a status and the message the person sees.
 #[derive(Debug)]
-pub struct Fail { pub status: u16, pub message: String }
-impl Fail { pub fn new(status: u16, message: &str) -> Fail { Fail { status, message: message.to_string() } } }
+pub struct Fail { pub status: u16, pub message: String, pub code: Option<String> }
+impl Fail {
+    pub fn new(status: u16, message: &str) -> Fail { Fail { status, message: message.to_string(), code: None } }
+    pub fn coded(status: u16, message: &str, code: &str) -> Fail { Fail { status, message: message.to_string(), code: Some(code.to_string()) } }
+}
 
 pub struct App {
     pub cfg: Config,
     pub auth: Auth,
     pub audit: Audit,
+    pub store: Store,
+    pub access: Access,
+}
+
+const ROLE_LABELS: [(&str, &str); 3] = [("admin", "Admin"), ("pm", "Project manager"), ("management", "Management (view only)")];
+
+/// What the app needs to know about the signed-in person (window.__PMP_ME and /api/me).
+fn me(app: &App, user: &User) -> Value {
+    let mut mine = Map::new();
+    for id in app.access.ids() {
+        if let Some(m) = app.access.member_role(user, &id) { mine.insert(id, json!(m)); }
+        else if user.role == "management" { mine.insert(id, json!("viewer")); }
+    }
+    let label = ROLE_LABELS.iter().find(|(k, _)| *k == user.role).map(|(_, v)| v.to_string()).unwrap_or_else(|| user.role.clone());
+    json!({ "email": user.sub, "name": user.name, "role": user.role, "roleLabel": label, "canWrite": Auth::can_write(user), "isAdmin": Auth::is_admin(user),
+        "canManage": Auth::is_admin(user) && app.cfg.mode == "local", "projects": mine, "ai": !app.cfg.anthropic_key.is_empty(), "jira": app.cfg.jira_on, "asana": app.cfg.asana_on, "mode": app.cfg.mode })
+}
+
+/// project id -> name, from the project list
+fn project_names(app: &App) -> Map<String, Value> {
+    let mut o = Map::new();
+    if let Ok(l) = app.store.get("workspace/projects") {
+        if let Some(list) = l["data"]["list"].as_array() {
+            for x in list { if let Some(id) = x.get("id").filter(|v| truthy(v)) { let id = crate::auth::js_text(Some(id)); let name = x.get("name").filter(|v| truthy(v)).cloned().unwrap_or(json!(id)); o.insert(id, name); } }
+        }
+    }
+    o
+}
+
+fn truthy(v: &Value) -> bool { !matches!(v, Value::Null | Value::Bool(false)) && !matches!(v, Value::String(s) if s.is_empty()) && !matches!(v, Value::Number(n) if n.as_f64() == Some(0.0)) }
+
+fn access_view(app: &App, user: &User) -> Value {
+    let names = project_names(app);
+    let people = if app.cfg.mode == "local" && (Auth::is_admin(user) || user.role == "pm") {
+        app.auth.list().as_array().unwrap().iter().map(|x| json!({ "email": x["email"], "name": x.get("name").cloned().unwrap_or(Value::Null), "role": x.get("role").cloned().unwrap_or(Value::Null) })).collect()
+    } else { vec![] };
+    let projects: Vec<Value> = app.access.ids().into_iter().filter(|id| Auth::is_admin(user) || app.access.can_manage(user, id) || app.access.can_read(user, id)).map(|id| {
+        let mut m = Map::new();
+        m.insert("id".into(), json!(id));
+        m.insert("name".into(), names.get(&id).cloned().unwrap_or(json!(id)));
+        if let Some(Value::Object(g)) = app.access.get(&id) { for (k, v) in g { m.insert(k, v); } }
+        m.insert("canManage".into(), json!(app.access.can_manage(user, &id)));
+        m.insert("mine".into(), app.access.member_role(user, &id).map(|r| json!(r)).unwrap_or(Value::Null));
+        Value::Object(m)
+    }).collect();
+    json!({ "projects": projects, "people": people, "mode": app.cfg.mode })
+}
+
+/// The project list is one document; each person gets, and can change, only the part they may see.
+fn list_read(app: &App, user: &User) -> Result<Value, Fail> {
+    let mut r = app.store.get("workspace/projects")?;
+    if r["exists"] != json!(true) { return Ok(r); }
+    let keep = app.access.visible(user);
+    let list: Vec<Value> = r["data"]["list"].as_array().cloned().unwrap_or_default().into_iter()
+        .filter(|x| x.get("id").filter(|v| truthy(v)).map(|id| keep.contains(&crate::auth::js_text(Some(id)))).unwrap_or(false)).collect();
+    if let Value::Object(d) = &mut r["data"] { d.insert("list".into(), json!(list)); }
+    Ok(r)
+}
+
+fn list_write(app: &App, user: &User, data: Option<&Value>, ip: &str) -> Result<Value, Fail> {
+    if !Auth::can_write(user) { return Err(Fail::new(403, "Management has view-only access")); } // thrown in Node: the answer has no code
+    let Some(Value::Object(data)) = data else { return Err(Fail::new(400, "A document must be an object")) };
+    let cur = app.store.get("workspace/projects")?;
+    let old: Vec<Value> = if cur["exists"] == json!(true) { cur["data"]["list"].as_array().cloned().unwrap_or_default() } else { vec![] };
+    let inc: Vec<Value> = data.get("list").and_then(|l| l.as_array()).cloned().unwrap_or_default();
+    let id_of = |x: &Value| x.get("id").filter(|v| truthy(v)).map(|v| crate::auth::js_text(Some(v)));
+    let mut inc_m: Map<String, Value> = Map::new(); for x in &inc { if let Some(id) = id_of(x) { inc_m.insert(id, x.clone()); } }
+    let mut old_ids: Vec<String> = vec![]; for x in &old { if let Some(id) = id_of(x) { old_ids.push(id); } }
+    let mut out: Vec<Value> = vec![];
+    // a project already in the list stays unless an owner removed it; one the person cannot write keeps its stored entry
+    for x in &old {
+        let Some(id) = id_of(x) else { continue };
+        if let Some(n) = inc_m.get(&id) { out.push(if app.access.can_write(user, &id) { n.clone() } else { x.clone() }); }
+        else if app.access.can_manage(user, &id) && app.access.can_read(user, &id) {
+            app.access.remove(&app.store, &id);
+            app.store.delete_prefix(&format!("projects/{id}"), Some("activity"))?;
+            let name = x.get("name").filter(|v| truthy(v)).map(|v| crate::auth::js_text(Some(v))).unwrap_or(id.clone());
+            app.audit.append(Event { user: &user.sub, role: &user.role, action: "project.delete", kind: "project", project: &id, target: &name, detail: "project data removed; its activity log is kept", ok: true, ip });
+        } else { out.push(x.clone()); }
+    }
+    for x in &inc {
+        let Some(id) = id_of(x) else { continue };
+        if old_ids.contains(&id) { continue; }
+        if !app.access.has(&id) {
+            if app.store.has_prefix(&format!("projects/{id}"))? && !app.access.can_write(user, &id) { continue; }
+            app.access.register(&app.store, &id, &user.sub);
+            let name = x.get("name").filter(|v| truthy(v)).map(|v| crate::auth::js_text(Some(v))).unwrap_or(id.clone());
+            app.audit.append(Event { user: &user.sub, role: &user.role, action: "project.create", kind: "project", project: &id, target: &name, ok: true, ip, ..Default::default() });
+        }
+        if app.access.can_write(user, &id) { out.push(x.clone()); }
+    }
+    app.audit.append(Event { user: &user.sub, role: &user.role, action: "db.set", kind: "write", target: "workspace/projects", detail: &format!("{} projects", out.len()), ok: true, ip, ..Default::default() });
+    let mut next = data.clone();
+    next.insert("list".into(), json!(out));
+    app.store.set("workspace/projects", Some(&Value::Object(next)))
 }
 
 const PAGE_LOGIN: &str = include_str!("../pages/login.html");
@@ -77,7 +177,11 @@ fn send(cfg: &Config, code: u16, body: Body2, extra: Vec<(&'static str, String)>
     r.body(Body::from(bytes)).unwrap()
 }
 
-fn json_err(cfg: &Config, f: Fail) -> Response { send(cfg, f.status, Body2::Json(json!({ "error": f.message })), vec![]) }
+fn json_err(cfg: &Config, f: Fail) -> Response {
+    // the Node server answers {error} for thrown errors; a refusal with a code adds it
+    let b = match f.code { Some(c) => json!({ "error": f.message, "code": c }), None => json!({ "error": f.message }) };
+    send(cfg, f.status, Body2::Json(b), vec![])
+}
 
 /// The request body as JSON: empty is {}, more than `max` bytes is 413, anything unreadable is 400.
 fn read_json(body: &Result<Bytes, ()>, max: usize) -> Result<Value, Fail> {
@@ -117,7 +221,7 @@ pub async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<
     let (parts, body) = req.into_parts();
     let body = axum::body::to_bytes(body, 12_000_000 + 1).await.map_err(|_| ());
     let ip = peer.ip().to_string();
-    match route(&app, &parts.method, parts.uri.path(), &parts.headers, &body, &ip) {
+    match route(&app, &parts.method, parts.uri.path(), parts.uri.query().unwrap_or(""), &parts.headers, &body, &ip) {
         Ok(r) => r,
         Err(f) => json_err(&app.cfg, f),
     }
@@ -128,7 +232,7 @@ fn log(app: &App, ip: &str, user: Option<&User>, sub_only: Option<&str>, action:
     app.audit.append(Event { user: &u, role: &r, action, kind, ok, detail, ip, ..Default::default() });
 }
 
-fn route(app: &App, method: &Method, p: &str, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
+fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
     let cfg = &app.cfg;
     let auth = &app.auth;
     let post = method == Method::POST;
@@ -172,6 +276,26 @@ fn route(app: &App, method: &Method, p: &str, h: &HeaderMap, body: &Result<Bytes
         let Some(user) = user else { return Err(Fail::new(401, "Sign in first")) };
         if !Auth::can_read(&user) { return Err(Fail::new(403, "Only project managers and management can use PM Pilot")); }
         if method != Method::GET && !same_origin(cfg, h) { return Err(Fail::new(403, "Bad origin")); }
+        if api == "me" { return Ok(send(cfg, 200, Body2::Json(me(app, &user)), vec![])); }
+        if api == "db/rev" { return Ok(send(cfg, 200, Body2::Json(json!({ "rev": app.store.rev() })), vec![])); }
+        if let Some(op) = api.strip_prefix("db/") { return db_call(app, &user, method, op, query, body, ip); }
+        if api == "access" && method == Method::GET { return Ok(send(cfg, 200, Body2::Json(access_view(app, &user)), vec![])); }
+        if api == "access" && post {
+            if !same_origin(cfg, h) { return Err(Fail::new(403, "Bad origin")); }
+            let b = read_json(body, 12_000_000)?;
+            let pid_v = b.get("pid");
+            if b.get("action").and_then(|v| v.as_str()) != Some("members") || !pid_v.map(truthy).unwrap_or(false) { return Err(Fail::new(400, "Unknown action")); }
+            let pid = crate::auth::js_text(pid_v);
+            if !app.access.can_manage(&user, &pid) { return Err(Fail::coded(403, "Only the project owner or an Admin can change who is on a project", "blocked_by_policy")); }
+            if app.access.get(&pid).is_none() { return Err(Fail::new(404, "No such project")); }
+            let after = app.access.set_members(&app.store, auth, cfg.mode == "local", &pid, b.get("owners"), b.get("pms"), b.get("viewers"))?;
+            let names = project_names(app);
+            let target = names.get(&pid).map(|v| crate::auth::js_text(Some(v))).unwrap_or(pid.clone());
+            let j = |k: &str| after[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+            let detail = format!("owners: {} | PMs: {} | viewers: {}", j("owners"), j("pms"), j("viewers"));
+            app.audit.append(Event { user: &user.sub, role: &user.role, action: "access.members", kind: "access", project: &pid, target: &target, detail: &detail, ok: true, ip });
+            return Ok(send(cfg, 200, Body2::Json(access_view(app, &user)), vec![]));
+        }
         if api == "users" && Auth::is_admin(&user) {
             if method == Method::GET { return Ok(send(cfg, 200, Body2::Json(json!({ "users": auth.list() })), vec![])); }
             let b = read_json(body, 12_000_000)?;
@@ -189,7 +313,7 @@ fn route(app: &App, method: &Method, p: &str, h: &HeaderMap, body: &Result<Bytes
             app.audit.append(Event { user: &user.sub, role: &user.role, action: &format!("user.{action}"), kind: "access", target: &email, detail: &detail, ok: true, ip, ..Default::default() });
             return Ok(send(cfg, 200, Body2::Json(json!({ "users": auth.list() })), vec![]));
         }
-        if matches!(api, "me" | "access" | "approve" | "ai" | "audit") || api.starts_with("db/") || api.starts_with("mcp/") {
+        if matches!(api, "approve" | "ai" | "audit") || api.starts_with("mcp/") {
             return Err(Fail::new(501, "Not in the Rust server yet"));
         }
         return Err(Fail::new(404, "Not found"));
@@ -206,7 +330,11 @@ fn route(app: &App, method: &Method, p: &str, h: &HeaderMap, body: &Result<Bytes
         return Ok(send(cfg, 200, Body2::Html(PAGE_LOGIN.into()), vec![]));
         }
     };
-    if p == "/door.js" { return Err(Fail::new(501, "Not in the Rust server yet")); }
+    if p == "/door.js" {
+        let shim = std::fs::read_to_string(&cfg.shim_file).map_err(|_| Fail::new(500, "Something went wrong on the server"))?;
+        let js = format!("window.__PMP_ME={};\n{shim}", me(app, &user).to_string().replace('<', "\\u003c"));
+        return Ok(send(cfg, 200, Body2::Text(js, "text/javascript; charset=utf-8"), vec![]));
+    }
     if p == "/" || p == "/index.html" {
         let html = std::fs::read_to_string(cfg.app_dir.join("index.html")).map_err(|_| Fail::new(500, "Something went wrong on the server"))?;
         let tag = "<script src=\"/door.js\"></script>";
@@ -223,4 +351,71 @@ fn route(app: &App, method: &Method, p: &str, h: &HeaderMap, body: &Result<Bytes
         }
         None => Ok(send(cfg, 404, Body2::Text("Not found".into(), "text/plain"), vec![])),
     }
+}
+
+/// ?path= from the address, decoded as URLSearchParams does
+fn query_param(query: &str, key: &str) -> Option<String> {
+    for pair in query.split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        if decode(k) == key { return Some(decode(v)); }
+    }
+    None
+}
+fn decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'+' { out.push(b' '); i += 1; continue; }
+        if b[i] == b'%' && i + 2 < b.len() + 0 + 1 && i + 2 <= b.len() - 1 {
+            if let Ok(x) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16) { out.push(x); i += 3; continue; }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// /api/db/<op>: get, set, update, add, delete, query, with the access rules and audit lines of the Node server
+fn db_call(app: &App, user: &User, method: &Method, op: &str, query: &str, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
+    let cfg = &app.cfg;
+    let is_write = matches!(op, "set" | "update" | "add" | "delete");
+    let b = if method == Method::POST { read_json(body, 12_000_000)? } else { json!({}) };
+    let dp = query_param(query, "path").filter(|s| !s.is_empty()).unwrap_or_else(|| js_text_or_empty(b.get("path")));
+    if !matches!(op, "get" | "set" | "update" | "add" | "delete" | "query") { return Err(Fail::new(404, "Unknown db call")); }
+    crate::store::clean(&dp)?;
+    let cls = access::classify(&dp);
+    // a brand-new project: the first PM to write into an unused project id becomes its owner
+    if let Kind::Project { pid, .. } = &cls {
+        if is_write && !app.access.has(pid) && Auth::can_write(user) && !app.store.has_prefix(&format!("projects/{pid}"))? { app.access.register(&app.store, pid, &user.sub); }
+    }
+    let where_ = match &cls { Kind::Project { pid, .. } => pid.clone(), _ => String::new() };
+    // String(dp).replace(/^projects\/[^/]+\//, '')
+    let tgt = match dp.strip_prefix("projects/") { Some(rest) => match rest.find('/') { Some(k) if k > 0 => rest[k + 1..].to_string(), _ => dp.clone() }, None => dp.clone() };
+    if let Some((status, error, code)) = access::check(&app.access, user, &dp, is_write) {
+        if matches!(cls, Kind::Project { .. } | Kind::Company) || is_write {
+            app.audit.append(Event { user: &user.sub, role: &user.role, action: &format!("denied.db.{op}"), kind: "denied", project: &where_, target: &tgt, detail: error, ok: false, ip });
+        }
+        let body = match code { Some(c) => json!({ "error": error, "code": c }), None => json!({ "error": error }) };
+        return Ok(send(cfg, status, Body2::Json(body), vec![]));
+    }
+    let wrote = |out: Value, bytes: usize| -> Response {
+        app.audit.append(Event { user: &user.sub, role: &user.role, action: &format!("db.{op}"), kind: "write", project: &where_, target: &tgt, detail: &if bytes > 0 { format!("{bytes} bytes") } else { String::new() }, ok: true, ip });
+        send(cfg, 200, Body2::Json(out), vec![])
+    };
+    // JSON.stringify(data).length, in UTF-16 units
+    let size = |v: Option<&Value>| v.map(|v| v.to_string().encode_utf16().count()).unwrap_or(0);
+    if let Kind::List = cls {
+        if op == "get" { return Ok(send(cfg, 200, Body2::Json(list_read(app, user)?), vec![])); }
+        if op == "set" { return Ok(send(cfg, 200, Body2::Json(list_write(app, user, b.get("data"), ip)?), vec![])); }
+        return Err(Fail::new(403, "The project list can only be read or saved as a whole"));
+    }
+    Ok(match op {
+        "get" => send(cfg, 200, Body2::Json(app.store.get(&dp)?), vec![]),
+        "set" => wrote(app.store.set(&dp, b.get("data"))?, size(b.get("data"))),
+        "update" => wrote(app.store.update(&dp, b.get("data"))?, size(b.get("data"))),
+        "add" => wrote(app.store.add(&dp, b.get("data"))?, size(b.get("data"))),
+        "delete" => wrote(app.store.delete(&dp)?, 0),
+        _ => send(cfg, 200, Body2::Json(json!({ "rows": app.store.query(&dp, b.get("query"))? })), vec![]),
+    })
 }

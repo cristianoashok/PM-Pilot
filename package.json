@@ -32,8 +32,8 @@
   "main": "electron/main.js",
   "devDependencies": {
     "@tauri-apps/cli": "2.13.1",
-    "electron": "33.4.11",
-    "electron-builder": "25.1.8"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "org.pmpilot.app",

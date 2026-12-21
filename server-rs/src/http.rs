@@ -14,7 +14,7 @@ use serde_json::{json, Map, Value};
 
 use crate::audit::{Audit, Event};
 use crate::access::{self, Access, Kind};
-use crate::auth::{js_text_or_empty, Auth, User};
+use crate::auth::{js_text, js_text_or_empty, Auth, User};
 use crate::store::Store;
 use crate::config::Config;
 use crate::csp;
@@ -33,6 +33,10 @@ pub struct App {
     pub audit: Audit,
     pub store: Store,
     pub access: Access,
+    pub approvals: crate::approvals::Approvals,
+    /// events from the browser per person in the last minute: (count, start in ms)
+    pub audit_rate: std::sync::Mutex<std::collections::HashMap<String, (u32, i64)>>,
+    pub http: reqwest::Client,
 }
 
 const ROLE_LABELS: [(&str, &str); 3] = [("admin", "Admin"), ("pm", "Project manager"), ("management", "Management (view only)")];
@@ -159,7 +163,7 @@ fn send(cfg: &Config, code: u16, body: Body2, extra: Vec<(&'static str, String)>
         if let Ok(val) = HeaderValue::from_str(v) { h.append(*k, val); }
     }
     let bytes: Vec<u8> = match body {
-        Body2::Json(v) => { h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json")); v.to_string().into_bytes() }
+        Body2::Json(v) => { h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json")); crate::js::js_json(&v).into_bytes() }
         Body2::Html(s) => {
             if !has_type { h.insert(header::CONTENT_TYPE, HeaderValue::from_static("text/html; charset=utf-8")); }
             if !has_csp { if let Ok(v) = HeaderValue::from_str(&csp::build(&s, &cfg.connect_src)) { h.insert("content-security-policy", v); } }
@@ -221,7 +225,7 @@ pub async fn handle(State(app): State<Arc<App>>, ConnectInfo(peer): ConnectInfo<
     let (parts, body) = req.into_parts();
     let body = axum::body::to_bytes(body, 12_000_000 + 1).await.map_err(|_| ());
     let ip = peer.ip().to_string();
-    match route(&app, &parts.method, parts.uri.path(), parts.uri.query().unwrap_or(""), &parts.headers, &body, &ip) {
+    match route(&app, &parts.method, parts.uri.path(), parts.uri.query().unwrap_or(""), &parts.headers, &body, &ip).await {
         Ok(r) => r,
         Err(f) => json_err(&app.cfg, f),
     }
@@ -232,7 +236,7 @@ fn log(app: &App, ip: &str, user: Option<&User>, sub_only: Option<&str>, action:
     app.audit.append(Event { user: &u, role: &r, action, kind, ok, detail, ip, ..Default::default() });
 }
 
-fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
+async fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
     let cfg = &app.cfg;
     let auth = &app.auth;
     let post = method == Method::POST;
@@ -244,7 +248,7 @@ fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, body: 
         if !auth.needs_setup() { return Err(Fail::new(403, "Already set up")); }
         let b = read_json(body, 12_000_000)?;
         let email = auth.add_user(b.get("email"), b.get("name"), b.get("password"), "admin")?;
-        log(app, ip, Some(&User { sub: email.clone(), name: String::new(), role: "admin".into() }), None, "auth.setup", "auth", true, "first account created");
+        log(app, ip, Some(&User { sub: email.clone(), name: String::new(), role: "admin".into(), exp: String::new() }), None, "auth.setup", "auth", true, "first account created");
         let mut pl = Map::new();
         pl.insert("sub".into(), json!(email));
         pl.insert("name".into(), match b.get("name") { Some(v) if !js_text_or_empty(Some(v)).is_empty() => v.clone(), _ => json!(email) });
@@ -313,9 +317,17 @@ fn route(app: &App, method: &Method, p: &str, query: &str, h: &HeaderMap, body: 
             app.audit.append(Event { user: &user.sub, role: &user.role, action: &format!("user.{action}"), kind: "access", target: &email, detail: &detail, ok: true, ip, ..Default::default() });
             return Ok(send(cfg, 200, Body2::Json(json!({ "users": auth.list() })), vec![]));
         }
-        if matches!(api, "approve" | "ai" | "audit") || api.starts_with("mcp/") {
-            return Err(Fail::new(501, "Not in the Rust server yet"));
+        if api == "approve" && post { return approve(app, &user, h, body, ip); }
+        if api == "ai" && post {
+            let b = read_json(body, 12_000_000)?;
+            return match crate::ai::sample(cfg, &app.http, &b).await {
+                Ok(v) => Ok(send(cfg, 200, Body2::Json(v), vec![])),
+                Err(e) => Ok(json_err(cfg, e)),
+            };
         }
+        if let Some(tool) = api.strip_prefix("mcp/").filter(|_| post) { return mcp(app, &user, &format!("/api/mcp/{tool}"), h, body, ip).await; }
+        if api == "audit" && post { return audit_event(app, &user, h, body, ip); }
+        if api == "audit" && method == Method::GET { return audit_read(app, &user, query, ip); }
         return Err(Fail::new(404, "Not found"));
     }
 
@@ -418,4 +430,146 @@ fn db_call(app: &App, user: &User, method: &Method, op: &str, query: &str, body:
         "delete" => wrote(app.store.delete(&dp)?, 0),
         _ => send(cfg, 200, Body2::Json(json!({ "rows": app.store.query(&dp, b.get("query"))? })), vec![]),
     })
+}
+
+
+fn header_project(app: &App, user: &User, h: &HeaderMap) -> (String, String) {
+    let hp: String = h.get("x-pmp-project").and_then(|v| v.to_str().ok()).map(|s| String::from_utf16_lossy(&s.encode_utf16().take(80).collect::<Vec<_>>())).unwrap_or_default();
+    let proj = if !hp.is_empty() && app.access.can_read(user, &hp) { hp.clone() } else { String::new() };
+    (hp, proj)
+}
+fn ev<'a>(user: &'a User, ip: &'a str, action: &'a str, kind: &'a str) -> Event<'a> { Event { user: &user.sub, role: &user.role, action, kind, ok: true, ip, ..Default::default() } }
+
+/// the app asks for a one-time approval token when the PM presses approve, publish or push
+fn approve(app: &App, user: &User, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
+    let cfg = &app.cfg;
+    if !same_origin(cfg, h) { return Err(Fail::new(403, "Bad origin")); }
+    if !Auth::can_write(user) { return Err(Fail::coded(403, "Management has view-only access", "blocked_by_policy")); }
+    let b = read_json(body, 200_000)?;
+    if b.is_null() { return Err(Fail::new(500, "Something went wrong on the server")); }
+    let (_, proj) = header_project(app, user, h);
+    let items: Vec<Value> = b.get("items").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    match app.approvals.issue(user, &items) {
+        Ok(r) => {
+            let mut tools: Vec<String> = vec![];
+            for i in &items { let t = js_text(i.get("tool")); if !tools.contains(&t) { tools.push(t); } }
+            let list = tools.join(", ");
+            let detail = format!("{} item(s): {}", r["items"], String::from_utf16_lossy(&list.encode_utf16().take(200).collect::<Vec<_>>()));
+            app.audit.append(Event { project: &proj, detail: &detail, ..ev(user, ip, "approval.issued", "approval") });
+            Ok(send(cfg, 200, Body2::Json(r), vec![]))
+        }
+        Err(e) => Err(Fail::new(e.status, &e.message)),
+    }
+}
+
+async fn mcp(app: &App, user: &User, p: &str, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
+    let cfg = &app.cfg;
+    let tool = percent_decode(&p[9..]).ok_or_else(|| Fail::new(500, "Something went wrong on the server"))?;
+    let writes = crate::approvals::is_write(&tool);
+    let (_, proj) = header_project(app, user, h);
+    let input = read_json(body, 12_000_000)?;
+    if input.is_null() { return Err(Fail::new(500, "Something went wrong on the server")); }
+    let tv = ["issueIdOrKey", "pageId", "projectKey", "projectGid", "workspaceGid", "spaceId"].iter().filter_map(|k| input.get(*k)).find(|v| truthy(v)).cloned();
+    let tgt = match tv { Some(v) => js_text(Some(&v)), None => if input.get("jql").map(truthy).unwrap_or(false) { "search".into() } else { String::new() } };
+    let denied = format!("denied.jira.{tool}");
+    if writes && !Auth::can_write(user) {
+        app.audit.append(Event { ok: false, project: &proj, target: &tgt, detail: "view-only role", ..ev(user, ip, &denied, "denied") });
+        return Err(Fail::coded(403, "Management has view-only access", "blocked_by_policy"));
+    }
+    if writes {
+        let why = crate::allow::check(&tool, &input, &app.store, &proj);
+        let fail = |code: &str, msg: &str| { app.audit.append(Event { ok: false, project: &proj, target: &tgt, detail: msg, ..ev(user, ip, &denied, "denied") }); Err(Fail::coded(403, msg, code)) };
+        if !why.is_empty() { return fail("not_allowed", &why); }
+        let token = h.get("x-pmp-approval").and_then(|v| v.to_str().ok()).unwrap_or("");
+        if !app.approvals.consume(user, token, &tool, &crate::approvals::hash_of(&tool, &input)) { return fail("not_approved", "This action wasn't approved. Press the approve button in PM Pilot and try again."); }
+    }
+    let is_asana = tool.starts_with("getAsana");
+    let ns = if is_asana { "asana." } else if tool.contains("Confluence") { "confluence." } else { "jira." };
+    let action = format!("{ns}{tool}");
+    let kind = if writes { "write" } else { "read" };
+    let out = if is_asana { crate::asana::call_tool(cfg, &app.http, &tool, &input).await } else { crate::jira::call_tool(cfg, &app.http, &tool, &input).await };
+    match out {
+        Ok(v) => { app.audit.append(Event { project: &proj, target: &tgt, ..ev(user, ip, &action, kind) }); Ok(send(cfg, 200, Body2::Json(v), vec![])) }
+        Err(e) => {
+            app.audit.append(Event { ok: false, project: &proj, target: &tgt, detail: &e.message, ..ev(user, ip, &action, kind) });
+            Err(Fail::coded(e.status, &e.message, e.code.as_deref().unwrap_or("tool_error")))
+        }
+    }
+}
+
+/// decodeURIComponent; None where JavaScript throws (a broken % sequence or bytes that are not UTF-8)
+fn percent_decode(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hx = s.get(i + 1..i + 3)?;
+            out.push(u8::from_str_radix(hx, 16).ok()?);
+            i += 3;
+        } else { out.push(b[i]); i += 1; }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// events from the browser: the server adds who and when, so a person cannot sign someone else's name or backdate a line
+fn audit_event(app: &App, user: &User, h: &HeaderMap, body: &Result<Bytes, ()>, ip: &str) -> Result<Response, Fail> {
+    let cfg = &app.cfg;
+    if !same_origin(cfg, h) { return Err(Fail::new(403, "Bad origin")); }
+    let b = read_json(body, 20_000)?;
+    if b.is_null() { return Err(Fail::new(500, "Something went wrong on the server")); }
+    {
+        let now = chrono::Utc::now().timestamp_millis();
+        let mut rate = app.audit_rate.lock().unwrap();
+        let mut t = rate.get(&user.sub).cloned().unwrap_or((0, now));
+        if now - t.1 > 60_000 { t = (0, now); }
+        t.0 += 1;
+        let over = t.0 > 240;
+        if over { if rate.contains_key(&user.sub) { rate.insert(user.sub.clone(), t); } return Err(Fail::new(429, "Too many events. Slow down.")); }
+        rate.insert(user.sub.clone(), t);
+    }
+    let cut = |v: Option<&Value>, n: usize| String::from_utf16_lossy(&js_text_or_empty(v).encode_utf16().take(n).collect::<Vec<_>>());
+    let pid = cut(b.get("project"), 80);
+    if !pid.is_empty() && !app.access.can_read(user, &pid) { return Err(Fail::coded(403, "You are not on this project", "not_a_member")); }
+    const KINDS: [&str; 11] = ["jira", "charter", "closure", "team", "risk", "file", "settings", "project", "ai", "email", "confluence"];
+    let kind_in = js_text(b.get("kind"));
+    let kind = if KINDS.contains(&kind_in.as_str()) { kind_in } else { "client".to_string() };
+    let action = cut(b.get("action"), 200);
+    let detail = cut(b.get("detail"), 400);
+    if action.is_empty() { return Err(Fail::new(400, "An event needs an action")); }
+    let name = match b.get("event").filter(|v| truthy(v)) {
+        Some(e) => { let t: String = js_text(Some(e)).chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-')).collect(); t.chars().take(40).collect::<String>() }
+        None => kind.clone(),
+    };
+    let full = if detail.is_empty() { action.clone() } else { format!("{action} - {detail}") };
+    let target = cut(b.get("target"), 240);
+    let rec = app.audit.append(Event { project: &pid, target: &target, detail: &full, ok: b.get("ok") != Some(&json!(false)), ..ev(user, ip, &format!("client.{name}"), &kind) });
+    let who = if user.name.is_empty() { user.sub.clone() } else { user.name.clone() };
+    // the project's own activity list (what Project settings shows) is written here too
+    let mut id = json!("");
+    if !pid.is_empty() && b.get("activity") != Some(&json!(false)) && app.access.can_write(user, &pid) {
+        let doc = json!({ "at": rec["at"], "who": who, "by": user.sub, "action": action, "detail": detail, "kind": kind, "via": "server" });
+        id = app.store.add(&format!("projects/{pid}/activity"), Some(&doc))?.get("id").cloned().unwrap_or(json!(""));
+    }
+    Ok(send(cfg, 200, Body2::Json(json!({ "ok": true, "id": id, "at": rec["at"], "who": who })), vec![]))
+}
+
+/// only an Admin reads, filters, verifies and exports the audit log
+fn audit_read(app: &App, user: &User, query: &str, ip: &str) -> Result<Response, Fail> {
+    let cfg = &app.cfg;
+    if !Auth::is_admin(user) { return Err(Fail::coded(403, "Only an Admin can read the audit log", "blocked_by_policy")); }
+    // Object.fromEntries(searchParams): the last value of a name wins
+    let mut f: Vec<(String, String)> = vec![];
+    for pair in query.split('&').filter(|x| !x.is_empty()) {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let (k, v) = (decode(k), decode(v));
+        match f.iter_mut().find(|(x, _)| *x == k) { Some(e) => e.1 = v, None => f.push((k, v)) }
+    }
+    let rows = app.audit.read(&f);
+    let fmt = f.iter().find(|(k, _)| k == "format").map(|(_, v)| v.clone()).unwrap_or_default();
+    let detail = format!("{}, {} lines", if fmt.is_empty() { "screen" } else { &fmt }, rows.len());
+    app.audit.append(Event { detail: &detail, ..ev(user, ip, if fmt.is_empty() { "audit.view" } else { "audit.export" }, "audit") });
+    if fmt == "csv" { return Ok(send(cfg, 200, Body2::Text(crate::audit::csv(&rows), "text/csv; charset=utf-8"), vec![("content-disposition", "attachment; filename=\"pm-pilot-audit.csv\"".into())])); }
+    if fmt == "json" { return Ok(send(cfg, 200, Body2::Text(crate::auth::pretty1(&Value::Array(rows)), "application/json"), vec![("content-disposition", "attachment; filename=\"pm-pilot-audit.json\"".into())])); }
+    Ok(send(cfg, 200, Body2::Json(json!({ "rows": rows, "integrity": app.audit.verify() })), vec![]))
 }

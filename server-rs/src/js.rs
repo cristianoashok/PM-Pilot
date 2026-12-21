@@ -68,3 +68,66 @@ pub fn field<'a>(o: &'a Value, f: &str) -> Option<&'a Value> {
     }
     cur
 }
+
+/// encodeURIComponent
+pub fn encode_uri_component(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.as_bytes() {
+        let c = *b as char;
+        if c.is_ascii_alphanumeric() || "-_.!~*'()".contains(c) { out.push(c); } else { out.push_str(&format!("%{:02X}", b)); }
+    }
+    out
+}
+
+/// A key JavaScript treats as an array index: such keys come first in an object, in number order.
+fn index_key(k: &str) -> Option<u64> { k.parse::<u64>().ok().filter(|n| n.to_string() == k && *n < 4_294_967_295) }
+
+/// The order a JavaScript object gives its keys: index-like keys in number order, then the rest as inserted.
+pub fn js_key_order<T>(items: Vec<(String, T)>) -> Vec<(String, T)> {
+    let (mut idx, rest): (Vec<_>, Vec<_>) = items.into_iter().partition(|(k, _)| index_key(k).is_some());
+    idx.sort_by_key(|(k, _)| index_key(k).unwrap());
+    idx.into_iter().chain(rest).collect()
+}
+
+/// `x || fallback` for a JSON value
+pub fn or<'a>(v: Option<&'a Value>, fallback: &'a Value) -> &'a Value {
+    match v { Some(x) if truthy(x) => x, _ => fallback }
+}
+pub fn truthy(v: &Value) -> bool { !matches!(v, Value::Null | Value::Bool(false)) && !matches!(v, Value::String(s) if s.is_empty()) && !matches!(v, Value::Number(n) if n.as_f64() == Some(0.0)) }
+
+/// Number.prototype.toString for a finite number, as JSON.stringify writes it.
+pub fn js_num(x: f64) -> String {
+    if !x.is_finite() { return "null".into(); }
+    if x == 0.0 { return "0".into(); }
+    let neg = x < 0.0;
+    let a = x.abs();
+    let sci = format!("{:e}", a); // shortest digits, like "1.5e21"
+    let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let e: i32 = exp.parse().unwrap_or(0);
+    let digits: String = mant.chars().filter(|c| c.is_ascii_digit()).collect();
+    let digits = digits.trim_end_matches('0');
+    let digits = if digits.is_empty() { "0" } else { digits };
+    let k = digits.len() as i32;
+    let n = e + 1;
+    let body = if k <= n && n <= 21 {
+        format!("{digits}{}", "0".repeat((n - k) as usize))
+    } else if 0 < n && n <= 21 {
+        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digits}", "0".repeat((-n) as usize))
+    } else {
+        let m = if k == 1 { digits.to_string() } else { format!("{}.{}", &digits[..1], &digits[1..]) };
+        format!("{m}e{}{}", if n - 1 >= 0 { "+" } else { "-" }, (n - 1).abs())
+    };
+    if neg { format!("-{body}") } else { body }
+}
+
+/// JSON.stringify of one value, with numbers written the way JavaScript writes them.
+pub fn js_json(v: &Value) -> String {
+    match v {
+        Value::Number(n) => if n.is_i64() || n.is_u64() { n.to_string() } else { js_num(n.as_f64().unwrap_or(f64::NAN)) },
+        Value::Array(a) => format!("[{}]", a.iter().map(js_json).collect::<Vec<_>>().join(",")),
+        Value::Object(m) => format!("{{{}}}", m.iter().map(|(k, v)| format!("{}:{}", Value::String(k.clone()), js_json(v))).collect::<Vec<_>>().join(",")),
+        other => other.to_string(),
+    }
+}

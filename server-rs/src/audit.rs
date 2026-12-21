@@ -1,6 +1,5 @@
 //! The audit log, the same file and format as server/lib/audit.js: audit.log in the data folder, one JSON line per event,
 //! each line carrying a keyed hash (HMAC-SHA256) of the line before it, so a changed, removed or reordered line is found.
-//! Stage 3 writes it (sign-in events); reading, filtering and export come with stage 5.
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -96,6 +95,32 @@ impl Audit {
         Value::Object(rec)
     }
 
+    /// newest first. Filters: project, user, action (prefix), kind, since / until (ISO), q (text), limit
+    pub fn read(&self, f: &[(String, String)]) -> Vec<Value> {
+        let get = |k: &str| f.iter().find(|(x, _)| x == k).map(|(_, v)| v.as_str()).unwrap_or("");
+        let lim_in = { let t = get("limit").trim(); if t.is_empty() { 0.0 } else { t.parse::<f64>().unwrap_or(f64::NAN) } };
+        let lim = (if lim_in.is_nan() || lim_in == 0.0 { 200.0 } else { lim_in }).min(5000.0);
+        let q = get("q").to_lowercase();
+        let text = fs::read_to_string(&self.file).unwrap_or_default();
+        let mut out: Vec<Value> = vec![];
+        let st = |r: &Map<String, Value>, k: &str| r.get(k).map(|v| crate::auth::js_text(Some(v))).unwrap_or_else(|| "undefined".into());
+        for l in text.split('\n').filter(|l| !l.is_empty()).collect::<Vec<_>>().into_iter().rev() {
+            if (out.len() as f64) >= lim { break; }
+            let Ok(Value::Object(mut r)) = serde_json::from_str::<Value>(l) else { continue };
+            let is = |k: &str, want: &str| r.get(k).and_then(|v| v.as_str()) == Some(want);
+            if !get("project").is_empty() && !is("project", get("project")) { continue; }
+            if !get("user").is_empty() && !is("user", &get("user").to_lowercase()) { continue; }
+            if !get("action").is_empty() && !st(&r, "action").starts_with(get("action")) { continue; }
+            if !get("kind").is_empty() && !is("kind", get("kind")) { continue; }
+            if !get("since").is_empty() && crate::js::str_cmp(&st(&r, "at"), get("since")).is_lt() { continue; }
+            if !get("until").is_empty() && crate::js::str_cmp(&st(&r, "at"), get("until")).is_gt() { continue; }
+            if !q.is_empty() && !format!("{} {} {} {} {}", st(&r, "user"), st(&r, "action"), st(&r, "target"), st(&r, "detail"), st(&r, "project")).to_lowercase().contains(&q) { continue; }
+            r.shift_remove("h");
+            out.push(Value::Object(r));
+        }
+        out
+    }
+
     /// true when every line is where and what it was written as
     pub fn verify(&self) -> Value {
         let text = fs::read_to_string(&self.file).unwrap_or_default();
@@ -116,3 +141,16 @@ impl Audit {
 pub fn restrict(p: &std::path::Path) { use std::os::unix::fs::PermissionsExt; let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o600)); }
 #[cfg(not(unix))]
 pub fn restrict(_p: &std::path::Path) {}
+
+/// the rows as CSV; a cell that a spreadsheet would run as a formula starts with '
+pub fn csv(rows: &[Value]) -> String {
+    let esc = |v: Option<&Value>| {
+        let mut v = match v { None | Some(Value::Null) => String::new(), other => crate::auth::js_text(other) };
+        if v.starts_with(['=', '+', '-', '@', '\t', '\r']) { v = format!("'{v}"); }
+        if v.contains(['"', ',', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v }
+    };
+    let cols = ["n", "at", "user", "role", "action", "kind", "project", "target", "detail", "ok", "ip"];
+    let mut lines = vec![cols.join(",")];
+    for r in rows { lines.push(cols.iter().map(|c| esc(r.get(*c))).collect::<Vec<_>>().join(",")); }
+    lines.join("\r\n") + "\r\n"
+}

@@ -1,9 +1,10 @@
 'use strict';
 /* The Rust server (server-rs) must answer like the Node server (server/). Each check below runs the same requests
    against both, each with its own empty data folder, and compares status, body and the headers that matter.
-   Covered so far (Tauri plan stages 2 and 3): pages and headers, first-account setup, sign in and out, wrong
+   Covered (Tauri plan stages 2 to 6): pages and headers, first-account setup, sign in and out, wrong
    passwords and the 15-minute pause, People (add, role, password, remove, keep one Admin), the app page and its
-   Content Security Policy, files, and that accounts and sessions made by one server work on the other.
+   Content Security Policy, files, accounts and sessions shared between the servers, documents and access, approvals,
+   AI, Jira, Confluence and Asana calls (what is sent upstream too), browser events and reading the audit log.
    Skipped when the Rust server has not been built (cargo build --release in server-rs). */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -234,4 +235,179 @@ test('a Node data folder opens on the Rust server with everything in it, and the
   } finally { await b.stop(); }
   const c = await start('rust', dir);
   try { assert.deepStrictEqual(await reads(c), before, 'and again after a restart (copied in once)'); } finally { await c.stop(); }
+});
+
+/* Stages 5 and 6: approvals, AI, Jira, Confluence and Asana calls, browser events and reading the audit log.
+   Both servers talk to the same small fake Anthropic, Jira and Asana; what each server sends upstream is compared too. */
+const http = require('http');
+function fakeUpstream(handler) {
+  const S = { calls: [] };
+  const server = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => {
+    S.calls.push({ method: req.method, url: req.url, auth: req.headers.authorization || '', key: req.headers['x-api-key'] || '', version: req.headers['anthropic-version'] || '', type: req.headers['content-type'] || '', body: b });
+    const [st, out] = handler(req.method, req.url, b ? JSON.parse(b) : undefined); res.writeHead(st, { 'content-type': 'application/json' }); res.end(out === undefined ? '' : typeof out === 'string' ? out : JSON.stringify(out)); }); });
+  return new Promise(ok => server.listen(0, '127.0.0.1', () => ok({ S, base: 'http://127.0.0.1:' + server.address().port, close: () => new Promise(r => server.close(r)) })));
+}
+const anthropicFake = () => fakeUpstream((m, u, b) => {
+  const last = String(b.messages[b.messages.length - 1].content);
+  if (last === 'rate') return [429, { error: { message: 'slow down' } }];
+  if (last === 'boom') return [500, { error: { message: 'kaput' } }];
+  if (last === 'bad') return [500, 'not json'];
+  return [200, { content: [{ type: 'text', text: 'Hi ' }, { type: 'tool_use', id: 't' }, { type: 'text', text: 'there: ' + last }], stop_reason: last === 'long' ? 'max_tokens' : 'end_turn' }];
+});
+const jiraFake = () => fakeUpstream((m, u, b) => {
+  const p = u.split('?')[0], q = new URLSearchParams(u.split('?')[1] || '');
+  if (/PZ-401/.test(p)) return [401, {}];
+  if (/PZ-500/.test(p)) return [400, { errorMessages: ['Field x is bad', 'second'] }];
+  if (p === '/rest/api/2/project/search') return [200, { values: [{ key: 'PZ', id: 10 }], total: 1 }];
+  if (p === '/rest/api/3/search/jql') return [200, b.nextPageToken ? { issues: [{ key: 'PZ-2' }], isLast: true } : { issues: [{ key: 'PZ-1', fields: { summary: 'One' } }], nextPageToken: 'tok2' }];
+  if (p === '/rest/agile/1.0/board') return [200, { values: [{ id: 1, type: 'scrum' }, { id: 2, type: 'kanban' }, { id: 3, type: 'scrum' }] }];
+  if (p === '/rest/agile/1.0/board/1/sprint') return [200, q.get('startAt') === '0' ? { values: [{ id: 5, name: 'S1', state: 'closed', goal: 'x' }, { id: 6, name: 'S2', state: 'active' }], isLast: false } : { values: [{ id: 7, name: 'S3', state: 'future' }], isLast: true }];
+  if (p === '/rest/agile/1.0/board/3/sprint') return [200, { values: [{ id: 6, name: 'S2', state: 'active' }, { id: 8, name: 'S4' }] }];
+  if (p === '/rest/agile/1.0/board/1/configuration') return [404, { errorMessages: ['no board'] }];
+  if (p === '/rest/agile/1.0/board/3/configuration') return [200, { estimation: { field: { fieldId: 'customfield_10016', displayName: 'Story points' } } }];
+  if (p === '/rest/api/2/issue/PZ-1/transitions') return m === 'GET' ? [200, { transitions: [{ id: '31', name: 'Done' }] }] : [204];
+  if (p === '/rest/api/2/issue/PZ-9/transitions') return [400, { errorMessages: ['cannot'] }];
+  if (p === '/rest/api/2/issue/PZ-1/comment') return [201, { id: 'c1', body: b.body }];
+  if (p === '/rest/api/2/issue/PZ-1') return [204];
+  if (p === '/rest/api/2/issue') return [201, { key: 'PZ-9', id: '10009', self: 'x' }];
+  if (p === '/wiki/api/v2/spaces') return [200, { results: [{ id: 'S1', key: 'PZ' }] }];
+  if (p === '/wiki/api/v2/pages') return [200, { id: '77', title: b.title, _links: { webui: '/p/77' }, extra: 1 }];
+  if (p === '/wiki/api/v2/pages/77') return m === 'GET' ? [200, { id: '77', title: 'Old title', version: { number: 4 } }] : [200, { id: '77', title: b.title, version: b.version }];
+  return [404, { message: 'no such thing' }];
+});
+
+test('Rust server answers like the Node server: approvals, AI, Jira, Confluence, Asana, events and the audit log', { skip: !have && 'build server-rs first' }, async () => {
+  const { hashOf } = require('../server/lib/approvals');
+  const asanaFake = require('./fixtures/asana-fake');
+  const ai = await anthropicFake(), jr = await jiraFake(), as = await asanaFake.start();
+  const env = { ANTHROPIC_API_KEY: 'sk-test', ANTHROPIC_BASE_URL: ai.base, JIRA_SITE: jr.base + '/', JIRA_EMAIL: 'bot@x.org', JIRA_API_TOKEN: 'jt', ASANA_TOKEN: 'tok-asana', ASANA_BASE: as.base + '/', NO_PROXY: '127.0.0.1,localhost' };
+  const strip = v => JSON.parse(JSON.stringify(v, (k, x) => (k === 'at' || k === 'created' ? '<date>' : k === 'token' ? '<token>' : k === 'id' && typeof x === 'string' && /^[A-Za-z0-9_-]{14}$/.test(x) ? '<id>' : x)));
+  const flow = async s => {
+    ai.S.calls.length = 0; jr.S.calls.length = 0; as.S.calls.length = 0; as.S.mode = 'board';
+    const out = [];
+    const q = async (name, p, o) => { const x = await call(s, p, o); out.push([name, { status: x.status, type: x.head['content-type'], body: x.json !== null ? strip(x.json) : x.text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, '<date>') }]); return x; };
+    const ann = (await call(s, '/auth/setup', { body: { name: 'Ann', email: 'ann@x.org', password: 'correct horse battery' } })).cookie;
+    for (const [n, e, r] of [['Pat', 'pat@x.org', 'pm'], ['Mo', 'mo@x.org', 'management']]) await call(s, '/api/users', { cookie: ann, body: { action: 'add', name: n, email: e, password: 'correct horse battery', role: r } });
+    const login = async e => (await call(s, '/auth/login', { body: { email: e, password: 'correct horse battery' } })).cookie;
+    const pat = await login('pat@x.org'), mo = await login('mo@x.org');
+    await call(s, '/api/db/set', { cookie: pat, body: { path: 'workspace/projects', data: { list: [{ id: 'p1', name: 'Alpha' }] } } });
+    await call(s, '/api/db/set', { cookie: pat, body: { path: 'projects/p1/project/integrations', data: { jira: { projectKey: 'PZ' }, confluence: { spaceId: 'S1' } } } });
+    await call(s, '/api/db/set', { cookie: pat, body: { path: 'projects/p1/project/jira_fields', data: { map: { points: 'customfield_10016', none: '' }, extra: [{ id: 'customfield_10030' }], fill: { customfield_777: 'x' } } } });
+    const P = { 'x-pmp-project': 'p1' };
+    const mcp = (name, tool, input, cookie, headers) => q(name, '/api/mcp/' + tool, { cookie: cookie || pat, body: input === undefined ? {} : input, headers: Object.assign({}, P, headers || {}) });
+    const approve = async (items, cookie) => (await q('approve ' + items.map(i => i.tool).join('+'), '/api/approve', { cookie: cookie || pat, headers: P, body: { items } })).json;
+    const item = (tool, input) => ({ tool, hash: hashOf(tool, input) });
+
+    /* AI */
+    await q('ai: text', '/api/ai', { cookie: pat, body: { input: 'hello' } });
+    await q('ai: turns, quick tier', '/api/ai', { cookie: mo, body: { input: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 5 }], modelTier: 'quick', maxTokens: 100 } });
+    await q('ai: last turn not the user', '/api/ai', { cookie: pat, body: { input: [{ role: 'assistant', content: 'x' }] } });
+    await q('ai: rate limited', '/api/ai', { cookie: pat, body: { input: 'rate' } });
+    await q('ai: upstream error', '/api/ai', { cookie: pat, body: { input: 'boom', modelTier: 'complex' } });
+    await q('ai: not JSON', '/api/ai', { cookie: pat, body: { input: 'bad' } });
+    await q('ai: truncated, unknown tier', '/api/ai', { cookie: pat, body: { input: 'long', modelTier: 'nonsense' } });
+    await q('ai: no input', '/api/ai', { cookie: pat, body: {} });
+    await q('ai: bad JSON', '/api/ai', { cookie: pat, body: '{x' });
+
+    /* reads */
+    await mcp('sites', 'getAccessibleAtlassianResources');
+    await mcp('projects', 'getVisibleJiraProjects', { maxResults: 5 }, mo);
+    await mcp('search', 'searchJiraIssuesUsingJql', { jql: 'project = PZ', fields: ['summary'] });
+    await mcp('search page 2', 'searchJiraIssuesUsingJql', { jql: 'project = PZ', nextPageToken: 'tok2' });
+    await mcp('sprints', 'getJiraBoardSprints', { projectKey: 'PZ' });
+    await mcp('sprints: bad key', 'getJiraBoardSprints', { projectKey: '1bad' });
+    await mcp('board config', 'getJiraBoardConfig', { projectKey: 'PZ' });
+    await mcp('transitions', 'getTransitionsForJiraIssue', { issueIdOrKey: 'PZ-1' });
+    await mcp('spaces', 'getConfluenceSpaces', {});
+    await mcp('unknown tool', 'getFooBar', {});
+    await mcp('broken tool name', '%E0%A4%A', {});
+    await mcp('null body', 'getConfluenceSpaces', null);
+    await mcp('not my project header', 'getConfluenceSpaces', {}, pat, { 'x-pmp-project': 'p9' });
+    await mcp('asana workspaces', 'getAsanaWorkspaces');
+    await mcp('asana projects', 'getAsanaProjects', { workspaceGid: '77' });
+    await mcp('asana: bad workspace', 'getAsanaProjects', { workspaceGid: 'x' });
+    await mcp('asana project (board)', 'getAsanaProjectData', { projectGid: '555' });
+    await mcp('asana project, 5 tasks', 'getAsanaProjectData', { projectGid: '555', maxTasks: '5' });
+    as.S.mode = 'statusfield'; await mcp('asana project (status field)', 'getAsanaProjectData', { projectGid: 555 });
+    as.S.mode = 'plain'; await mcp('asana project (plain)', 'getAsanaProjectData', { projectGid: '555', maxTasks: 0 });
+
+    /* writes need an approval, only within the project's rules */
+    const edit = { cloudId: 'site', issueIdOrKey: 'PZ-1', fields: { duedate: '2026-12-31', customfield_10016: 3, customfield_777: 'y' } };
+    await mcp('management may not write', 'editJiraIssue', edit, mo);
+    await mcp('no approval', 'editJiraIssue', edit);
+    await mcp('another project item', 'editJiraIssue', Object.assign({}, edit, { issueIdOrKey: 'OT-1' }));
+    await mcp('a field PM Pilot does not manage', 'editJiraIssue', Object.assign({}, edit, { fields: { customfield_999: 1, summary: 'x' } }));
+    await mcp('nothing to change', 'editJiraIssue', Object.assign({}, edit, { fields: {} }));
+    await mcp('extra top-level key', 'editJiraIssue', Object.assign({ evil: 1 }, edit));
+    await approve([], pat);
+    await approve([item('getVisibleJiraProjects', {})]);
+    await approve([{ tool: 'a b', hash: 'x' }]);
+    await q('management may not approve', '/api/approve', { cookie: mo, headers: P, body: { items: [item('editJiraIssue', edit)] } });
+    const t1 = await approve([item('editJiraIssue', edit)]);
+    await mcp('approved edit', 'editJiraIssue', edit, pat, { 'x-pmp-approval': t1.token });
+    await mcp('the same token twice', 'editJiraIssue', edit, pat, { 'x-pmp-approval': t1.token });
+    const create = { cloudId: 'site', projectKey: 'PZ', issueTypeName: 'Story', summary: 'New story', description: 'Text\nmore', parent: 'PZ-1', additional_fields: { labels: ['a'], customfield_777: 'x', customfield_10016: 2.5 }, transition: { id: '31' } };
+    const comment = { cloudId: 'site', issueIdOrKey: 'PZ-1', commentBody: 'Looks good' };
+    const move = { cloudId: 'site', issueIdOrKey: 'PZ-1', transition: { id: '31' } };
+    const page = { cloudId: 'site', spaceId: 'S1', title: 'Charter', body: '<p>Hi</p>', parentId: '12' };
+    const upd = { cloudId: 'site', pageId: '77', body: '<p>New</p>', versionMessage: 'from PM Pilot' };
+    const batch = await approve([item('createJiraIssue', create), item('createJiraIssue', create), item('addCommentToJiraIssue', comment), item('transitionJiraIssue', move), item('createConfluencePage', page), item('updateConfluencePage', upd)]);
+    const ab = await approve([item('createJiraIssue', create)], ann);
+    await mcp("another person's token", 'createJiraIssue', create, pat, { 'x-pmp-approval': ab.token });
+    await mcp('create 1', 'createJiraIssue', create, pat, { 'x-pmp-approval': batch.token });
+    await mcp('create 2', 'createJiraIssue', create, pat, { 'x-pmp-approval': batch.token });
+    await mcp('create 3 (only two approved)', 'createJiraIssue', create, pat, { 'x-pmp-approval': batch.token });
+    await mcp('a changed payload', 'addCommentToJiraIssue', Object.assign({}, comment, { commentBody: 'Changed' }), pat, { 'x-pmp-approval': batch.token });
+    await mcp('comment', 'addCommentToJiraIssue', comment, pat, { 'x-pmp-approval': batch.token });
+    await mcp('transition', 'transitionJiraIssue', move, pat, { 'x-pmp-approval': batch.token });
+    await mcp('page', 'createConfluencePage', page, pat, { 'x-pmp-approval': batch.token });
+    await mcp('page update', 'updateConfluencePage', upd, pat, { 'x-pmp-approval': batch.token });
+    await mcp('the batch is used up', 'updateConfluencePage', upd, pat, { 'x-pmp-approval': batch.token });
+    await mcp('create in another Jira project', 'createJiraIssue', Object.assign({}, create, { projectKey: 'XX' }));
+    await mcp('create with an unmapped field', 'createJiraIssue', Object.assign({}, create, { additional_fields: { customfield_1: 1 } }));
+    await mcp('page in another space', 'createConfluencePage', Object.assign({}, page, { spaceId: 'S2' }));
+    const bad = { cloudId: 'site', issueIdOrKey: 'PZ-401', fields: { duedate: '2027-01-01' } }, bad2 = { cloudId: 'site', issueIdOrKey: 'PZ-500', fields: { labels: ['x'] } };
+    const t2 = await approve([item('editJiraIssue', bad), item('editJiraIssue', bad2)]);
+    await mcp('Jira refuses the sign-in', 'editJiraIssue', bad, pat, { 'x-pmp-approval': t2.token });
+    await mcp('Jira error messages', 'editJiraIssue', bad2, pat, { 'x-pmp-approval': t2.token });
+
+    /* events from the browser */
+    const evt = (name, b, cookie, headers) => q(name, '/api/audit', { cookie: cookie || pat, body: b, headers });
+    await evt('charter event', { kind: 'charter', action: 'Saved charter', detail: 'version 2', target: 'Charter.docx', project: 'p1' });
+    await evt('unknown kind is client', { kind: 'weird', action: 'Clicked', event: 'Hello World! éx', ok: false });
+    await evt('no action', { kind: 'risk', action: '', project: 'p1' });
+    await evt('not on the project', { action: 'x', project: 'p9' });
+    await evt('no activity line', { action: 'Quiet', project: 'p1', activity: false });
+    await evt('management: no activity line', { action: 'Looked', project: 'p1', kind: 'team' }, mo);
+    await evt('another site', { action: 'x' }, pat, { origin: 'https://evil.example' });
+    await q('activity list', '/api/db/get?path=projects/p1/activity', { cookie: pat });
+    let n = 0, st = 200; while (st === 200 && n < 300) { st = (await call(s, '/api/audit', { cookie: mo, body: { action: 'tick' } })).status; n++; }
+    out.push(['events allowed per minute', [n, st]]);
+
+    /* reading the audit log */
+    await q('PM may not read the log', '/api/audit', { cookie: pat });
+    await q('log: kind charter', '/api/audit?kind=charter', { cookie: ann });
+    await q('log: search', '/api/audit?q=SAVED', { cookie: ann });
+    await q('log: by user', '/api/audit?user=PAT@X.ORG&action=jira.&limit=4', { cookie: ann });
+    await q('log: project and dates', '/api/audit?project=p1&since=2000-01-01&until=2999-01-01&limit=6', { cookie: ann });
+    await q('log: denied', '/api/audit?kind=denied', { cookie: ann });
+    await q('log: csv', '/api/audit?format=csv&kind=write', { cookie: ann });
+    await q('log: json', '/api/audit?format=json&limit=5', { cookie: ann });
+    await q('log: everything', '/api/audit?limit=5000', { cookie: ann });
+    await q('log: none', '/api/audit?limit=-1', { cookie: ann });
+    out.push(['sent to the AI service', ai.S.calls.map(c => JSON.stringify(c))]);
+    out.push(['sent to Jira', jr.S.calls.map(c => JSON.stringify(c))]);
+    out.push(['sent to Asana', as.S.calls.slice()]);
+    return out;
+  };
+  try {
+    const a = await start('node', tmp(), env); let node; try { node = await flow(a); } finally { await a.stop(); }
+    const b = await start('rust', tmp(), env); let rust; try { rust = await flow(b); } finally { await b.stop(); }
+    assert.strictEqual(rust.length, node.length);
+    node.forEach(([name, x], i) => assert.deepStrictEqual(rust[i][1], x, 'differs at: ' + name));
+    /* and the flow did what it says, so the comparison is not of two refusals */
+    const st = Object.fromEntries(node.filter(x => x[1] && x[1].status).map(([k, v]) => [k, v.status]));
+    assert.deepStrictEqual([st['ai: text'], st['ai: rate limited'], st['approved edit'], st['the same token twice'], st['create 2'], st['create 3 (only two approved)'], st['page update'], st['asana project (board)'], st['Jira refuses the sign-in'], st['log: csv']], [200, 429, 200, 403, 200, 403, 200, 200, 502, 200]);
+    assert.deepStrictEqual(node.find(x => x[0] === 'events allowed per minute')[1], [240, 429]);
+  } finally { await ai.close(); await jr.close(); await as.close(); }
 });

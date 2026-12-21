@@ -27,6 +27,8 @@ pub struct User {
     pub sub: String,
     pub name: String,
     pub role: String,
+    /// the session's end time as the cookie holds it (an approval belongs to one session)
+    pub exp: String,
 }
 
 pub struct Auth {
@@ -53,7 +55,7 @@ pub fn js_text(v: Option<&Value>) -> String {
         Some(Value::Null) => "null".into(),
         Some(Value::String(s)) => s.clone(),
         Some(Value::Bool(b)) => b.to_string(),
-        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::Number(n)) => if n.is_f64() { crate::js::js_num(n.as_f64().unwrap_or(f64::NAN)) } else { n.to_string() },
         Some(Value::Array(a)) => a.iter().map(|x| match x { Value::Null => String::new(), _ => js_text(Some(x)) }).collect::<Vec<_>>().join(","),
         Some(Value::Object(_)) => "[object Object]".into(),
     }
@@ -158,7 +160,8 @@ impl Auth {
         let p = self.verify_raw(tok)?;
         if p.get("__s").map(|v| !matches!(v, Value::Null | Value::Bool(false))).unwrap_or(false) { return None; }
         let sub = p.get("sub").map(|v| js_text(Some(v))).unwrap_or_default();
-        let mut user = User { sub: sub.clone(), name: p.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(), role: p.get("role").and_then(|v| v.as_str()).unwrap_or("").to_string() };
+        let exp = p.get("exp").map(|v| match v { Value::Number(n) if !(n.is_i64() || n.is_u64()) => crate::js::js_num(n.as_f64().unwrap_or(0.0)), other => js_text(Some(other)) }).unwrap_or_default();
+        let mut user = User { sub: sub.clone(), name: p.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(), role: p.get("role").and_then(|v| v.as_str()).unwrap_or("").to_string(), exp };
         if self.cfg.mode == "local" {
             let us = self.users.lock().unwrap();
             let u = us.get(&sub)?;
@@ -233,7 +236,7 @@ impl Auth {
         if !ok { return Err(Fail::new(401, "Wrong email or password")); }
         self.tries.lock().unwrap().remove(&email);
         let u = u.unwrap();
-        Ok(User { sub: email, name: u["name"].as_str().unwrap_or("").to_string(), role: u["role"].as_str().unwrap_or("").to_string() })
+        Ok(User { sub: email, name: u["name"].as_str().unwrap_or("").to_string(), role: u["role"].as_str().unwrap_or("").to_string(), exp: String::new() })
     }
 
     pub fn set_role(&self, email: &str, role: &str) -> Result<(), Fail> {

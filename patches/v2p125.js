@@ -665,3 +665,51 @@ function p125ApproversFrom(tx){ const out=[]; tbParse(tx).filter(t=>tbKind(t.hea
     const out=R.slice(), at=(lab,after)=>{ const i=out.findIndex(r=>r.label===after); out.splice(i>=0?i+1:out.length,0,add[lab]); };
     at("Date prepared","Organization"); at("Success criteria","Objective"); at("Deliverables","Scope items"); at("Assumptions","Risks"); at("Constraints","Assumptions"); at("Approvers","Constraints");
     return out; }catch(e){ console.error(e); return R; } }; })();
+
+/* ---- WBS: plan one deliverable per AI call ----
+   One answer for the whole project ran for about four minutes and was cut off (or came back empty).
+   Each call now plans one charter deliverable, two at a time; the plan is put together by code. */
+(function(){ const _whole=splWbs;
+  splWbs=async function(){ const d0=projectData()||dataset?.data||{}, dels=(dataset?.data?.epics||d0.epics||[]).filter(e=>e&&(e.summary||e.name));
+    if(dels.length<2) return _whole.apply(this,arguments);
+    const guide=($("spGuide")?.value||"").trim(), pid=curPid(), d=d0, ov=d.overview||{};
+    spl.busy=true; spl.msg="Planning the deliverables…"; renderProjSettings();
+    const proj={...splCtx(),overview:{project:ov.Project,objective:ov.Objective,timeline:ov.Timeline,go_live:ov["Go-live target"],methodology:ov.Methodology,out_of_scope:ov["Out of scope"],success_measures:ov["Success measures"]},
+      start:d.meta?.project_start||"",milestones:(d.milestones||[]).map(m=>({id:m.id,milestone:m.milestone,due:m.due,status:m.status,owner:m.owner})),
+      gates:(d.gate_reviews||[]).map(g=>({name:g.name,due:g.due,criteria:(g.criteria||[]).map(c=>c.text)})),
+      open_risks:(d.risks||[]).filter(r=>r.status!=="Closed").slice(0,12).map(r=>({id:r.id,risk:String(r.risk).slice(0,140),owner:r.owner})),
+      work_already_in_jira:(jiraSnap?.items||[]).filter(x=>x.type!=="Epic").slice(0,120).map(x=>`${x.key} ${x.summary} [${x.status}]`),
+      requirements:projReq?{roles:(projReq.roles||[]).map(r=>r.role||r.name).slice(0,20),skills:(projReq.skills||[]).map(s=>s.skill||s.name).slice(0,20)}:null};
+    let charter=""; try{ const s=await db.doc("project/charter_source").get(); charter=s.exists?String(s.data().text||"").slice(0,30000):""; }catch(e){ if(e&&e.switched){ spl.busy=false; return; } }
+    const norm=o=>{ if(Array.isArray(o)) return {stories:o}; o=o||{}; const w=o.wbs||o.plan||o.result; if(w&&typeof w==="object"&&!o.epics&&!o.stories) return Array.isArray(w)?{stories:w}:w; if(!o.stories&&Array.isArray(o.work_packages)) return {...o,stories:o.work_packages}; if(!o.epics&&Array.isArray(o.deliverables)) return {...o,epics:o.deliverables}; return o; };
+    let tag="", done=0; const res=new Array(dels.length), fail=[];
+    const one=async(i)=>{ const e=dels[i], key=e.key||("D"+(i+1)), name=String(e.summary||e.name);
+      const focus=`\n\nTHIS CALL PLANS ONE DELIVERABLE ONLY: ${key} "${name}"${e.description?" - "+e.description:""}${e.owner?" (owner: "+e.owner+")":""}${e.due?" due "+e.due:""}.\nReturn exactly one epic for it (name "${name}", scope_key "${key}") with its stories and sub-tasks only. The other deliverables are planned in separate calls: do not plan their work and do not add other epics. At most 15 stories for this deliverable. Keep every text short.`;
+      const input=PROMPTS.wbsplan.replace("{TODAY}",todayISO())+"\n\nPROJECT (JSON):\n"+JSON.stringify(proj)+"\n\nPM GUIDANCE: "+(guide||"(none - plan the whole project)")+(charter?"\n\nCHARTER TEXT:\n"+charter:"")+focus+tag;
+      try{ const r=await callAgent("wbsplan","none",input,"complex",new AbortController()); res[i]={o:norm(r.out),cached:!!(r.meta&&r.meta.cached)}; }
+      catch(err){ if(err&&err.switched) throw err; fail.push({i,name,why:String(err&&(err.message||err.code)||err)}); }
+      done++; if(curPid()===pid){ spl.msg=`Planning the deliverables… ${done} of ${dels.length} done`; renderProjSettings(); } };
+    try{
+      await one(0); if(curPid()!==pid) return;
+      /* the first answer decides: reused from before -> reuse the others quietly; newly made -> make the others new too */
+      const fresh=!(res[0]&&res[0].cached), last=spl.wbsTag&&spl.wbsTag.pid===pid?spl.wbsTag.tag:""; tag=fresh?"\n\nRUN: "+Date.now():last; spl.wbsTag={pid,tag}; const was=AIC.asked; AIC.asked=1;
+      try{ let next=1; const lane=async()=>{ while(next<dels.length){ const i=next++; await one(i); if(curPid()!==pid) return; } }; await Promise.all([lane(),lane(),lane()]); } finally{ AIC.asked=was; }
+      if(curPid()!==pid) return;
+      const all={summary:"",epics:[],stories:[],tasks:[],questions:[],assumptions:[]}; let n=0;
+      res.forEach((r,i)=>{ if(!r) return; const o=r.o||{}, e=dels[i], key=e.key||("D"+(i+1)), name=String(e.summary||e.name), eid="E"+(i+1), pre=eid+"-";
+        const srcE=(o.epics||[]).find(x=>x&&(String(x.scope_key||"")===key||String(x.name||"")===name))||(o.epics||[])[0]||{};
+        const S=(o.stories||[]).filter(s=>s&&s.summary&&(!s.epic||!srcE.id||String(s.epic)===String(srcE.id)||(o.epics||[]).length<2));
+        if(!S.length){ fail.push({i,name,why:"no work packages came back"}); return; }
+        all.epics.push({id:eid,name,scope_key:key,existing_key:srcE.existing_key||""});
+        const sIds=new Set(S.map(s=>String(s.id)));
+        S.forEach(s=>all.stories.push({...s,id:pre+s.id,epic:eid}));
+        (o.tasks||[]).filter(t=>t&&t.summary&&sIds.has(String(t.story))).forEach(t=>all.tasks.push({...t,id:pre+t.id,story:pre+t.story,depends_on:(t.depends_on||[]).map(x=>/^[A-Z][A-Z0-9]+-\d+$/.test(String(x))?String(x):pre+x)}));
+        (o.questions||[]).forEach(q=>{ if(q&&!all.questions.includes(q)&&all.questions.length<5) all.questions.push(q); });
+        (o.assumptions||[]).forEach(q=>{ if(q&&!all.assumptions.includes(q)&&all.assumptions.length<6) all.assumptions.push(q); }); n++; });
+      all.summary=`WBS for ${ov.Project||pjCur().name}: ${n} of ${dels.length} charter deliverables planned, ${all.stories.length} work packages and ${all.tasks.length} sub-tasks.`;
+      const ok=n&&(splApply(all,guide,"wbs")||!!(spl.doc&&spl.doc.stories&&spl.doc.stories.length));
+      const failTxt=fail.length?` Not planned: ${fail.sort((a,b)=>a.i-b.i).map(f=>`“${f.name}”`).join(", ")} (no answer, or nothing usable came back). Press Generate again to fill them in; the deliverables already planned are reused.`:"";
+      spl.msg=ok?(failTxt?`Planned ${n} of ${dels.length} deliverables.`+failTxt:""):"The AI couldn't plan any deliverable this time ("+(fail[0]?fail[0].why:"no answer")+"). Try again in a minute, or add steering to make the plan smaller.";
+    }catch(err){ spl.msg=err&&err.switched?"":"Couldn't finish: "+(err.message||err.code||String(err)); }
+    spl.busy=false; renderProjSettings(); };
+})();

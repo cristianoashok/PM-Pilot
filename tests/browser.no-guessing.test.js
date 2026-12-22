@@ -115,10 +115,10 @@ test('B. streaming-app charter: a stand-in AI returns good streaming items, gene
       document.body.insertAdjacentHTML('beforeend', '<button id="acc" data-cvacc="story|' + spStories()[0].id + '">Accept</button>'); document.getElementById('acc').click();
       o.after = nogLabel(spStories()[0]); o.other = nogLabel(spStories()[1]); o.pm = pmName(); o.today = todayISO();
       return o; });
-    assert.deepStrictEqual(r.epics, ['E1'], 'only the streaming epic passes: ' + JSON.stringify(r.rej)); assert.deepStrictEqual(r.stories, ['S1', 'S3']); assert.deepStrictEqual(r.tasks, ['T1', 'T4']);
+    assert.deepStrictEqual(r.epics, ['E1'], 'only the streaming epic passes: ' + JSON.stringify(r.rej)); assert.deepStrictEqual(r.stories, ['S1', 'S2', 'S3'], 'a plain work package under a kept charter deliverable is part of it'); assert.deepStrictEqual(r.tasks, ['T1', 'T3', 'T4']);
     const why = Object.fromEntries(r.rej); assert.match(why['Generic mobile app setup'], /no link to a project fact/); assert.match(why['Linux desktop client'], /out-of-scope/); assert.match(why['Account sign-up and billing'], /D99, which isn't in this project/);
-    assert.match(why['Set up CI/CD pipeline'], /generic/); assert.match(why['Stream a late premiere event'], /outside the project term/); assert.match(why['Late encode'], /outside the project term/);
-    assert.deepStrictEqual(r.docE, ['Streaming playback service']); assert.strictEqual(r.docT, 2); assert.deepStrictEqual(r.supports, ['R1', 'D1']);
+    assert.ok(!why['Set up CI/CD pipeline'], 'kept: its deliverable is kept'); assert.match(why['Stream a late premiere event'], /outside the project term/); assert.match(why['Late encode'], /outside the project term/);
+    assert.deepStrictEqual(r.docE, ['Streaming playback service']); assert.strictEqual(r.docT, 3); assert.deepStrictEqual(r.supports, ['R1', 'D1', 'D1']);
     assert.strictEqual(r.label, 'Suggested \u00b7 supports R1', 'the label names the fact it supports'); assert.ok(/^Suggested/.test(r.other));
     assert.strictEqual(r.after, 'AI, accepted by ' + r.pm + ' on ' + r.today, 'accepted: who and when');
     assert.deepStrictEqual(errors, []);

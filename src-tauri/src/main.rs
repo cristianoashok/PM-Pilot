@@ -60,6 +60,32 @@ fn pmp_zoom(window: tauri::WebviewWindow, app: tauri::AppHandle, delta: f64) -> 
     z
 }
 
+/// The page's Download buttons: the page reads the file it made and hands it over; this asks where to save it
+/// (opening in the folder used last time) and writes it. None when the person cancels.
+#[tauri::command]
+async fn pmp_save(window: tauri::WebviewWindow, app: tauri::AppHandle, name: String, data: String) -> Result<Option<String>, String> {
+    use base64::Engine;
+    use tauri_plugin_dialog::DialogExt;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()).map_err(|_| "The file could not be read.".to_string())?;
+    let home = home_dir(&app);
+    // only a file name: no folders, and nothing Windows refuses in a name
+    let clean: String = name.chars().map(|c| if c.is_control() || "<>:\"/\\|?*".contains(c) { '_' } else { c }).collect();
+    let clean = clean.trim().trim_matches('.').to_string();
+    let clean = if clean.is_empty() { "download".to_string() } else { clean };
+    let dir = read_settings(&home).get("saveDir").and_then(|v| v.as_str()).map(PathBuf::from).filter(|d| d.is_dir())
+        .or_else(|| app.path().download_dir().ok());
+    let mut d = app.dialog().file().set_title("Save").set_file_name(&clean).set_parent(&window);
+    if let Some(dir) = dir { d = d.set_directory(dir); }
+    if let Some(ext) = Path::new(&clean).extension().map(|e| e.to_string_lossy().into_owned()) { d = d.add_filter(ext.to_uppercase(), &[ext.as_str()]); }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    d.save_file(move |p| { let _ = tx.send(p); });
+    let Some(chosen) = rx.await.ok().flatten() else { return Ok(None) };
+    let path = chosen.into_path().map_err(|e| e.to_string())?;
+    fs::write(&path, bytes).map_err(|e| format!("Could not save the file: {e}"))?;
+    if let Some(p) = path.parent() { save_settings(&home, json!({ "saveDir": p.to_string_lossy() })); }
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
 /// Errors from the page, written to the PM Pilot folder (page.log) so a blank screen can be explained.
 #[tauri::command]
 fn pmp_log(app: tauri::AppHandle, text: String) {
@@ -132,7 +158,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Server(Mutex::new(None)))
-        .invoke_handler(tauri::generate_handler![pmp_zoom, pmp_log])
+        .invoke_handler(tauri::generate_handler![pmp_zoom, pmp_log, pmp_save])
         .setup(|app| {
             let handle = app.handle().clone();
             let home = home_dir(&handle);

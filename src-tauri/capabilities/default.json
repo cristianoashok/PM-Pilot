@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window",
-  "description": "What the PM Pilot page may ask the window to do: move, size, close, zoom and open links in the browser. Nothing else.",
+  "description": "What the PM Pilot page may ask the window to do: move, size, close, zoom, save downloads and open links in the browser. Nothing else.",
   "windows": [
     "main"
   ],
@@ -21,6 +21,7 @@
     "core:window:allow-is-fullscreen",
     "opener:allow-open-url",
     "allow-pmp-zoom",
-    "allow-pmp-log"
+    "allow-pmp-log",
+    "allow-pmp-save"
   ]
 }

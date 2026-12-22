@@ -62,6 +62,21 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount); else mount();
 
+  /* Download buttons: the page makes the file and clicks a download link. The window's browser would put it in a
+     download list this window doesn't show, so the file is handed to the app, which asks where to save it. */
+  function nameOf(a) { var n = a.getAttribute("download"); if (n) return n; try { return decodeURIComponent(new URL(a.href).pathname.split("/").pop()) || "download"; } catch (e) { return "download"; } }
+  function save(href, name) {
+    return fetch(href, { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("the file could not be made (" + r.status + ")"); return r.blob(); })
+      .then(function (b) { return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(String(f.result).split(",")[1] || ""); }; f.onerror = function () { no(f.error); }; f.readAsDataURL(b); }); })
+      .then(function (data) { return invoke("pmp_save", { name: name, data: data }); })
+      .catch(function (e) { report("save: " + (e && e.message || e)); alert("PM Pilot could not save the file: " + (e && e.message || e)); });
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest && e.target.closest("a[download]"); if (!a || !a.href) return;
+    var href = a.href, own = /^(blob|data):/i.test(href) || (/^https?:/i.test(href) && !isOut(href)); if (!own) return;
+    e.preventDefault(); save(href, nameOf(a));
+  }, true);
+
   /* links to other sites open in the normal browser; PM Pilot pages stay in the window */
   function openOut(url) { invoke("plugin:opener|open_url", { url: String(url) }).catch(function () {}); }
   function isOut(url) { try { return new URL(url, location.href).origin !== location.origin; } catch (e) { return false; } }
